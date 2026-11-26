@@ -223,7 +223,9 @@ export function createShield({ store, alerts, intel = null, env = process.env, n
       if (!allowed) {
         intel?.remember(req, key, viaCloudflare);   // cheap: keeps header references so a later event can say where / what
         const b = activeBlock(key);
-        if (b) { store?.log({ ip, type: 'blocked_request', severity: 'low', action: 'blocked', method: req.method, path, details: { reason: b.reason } }); return deny(res, 403, 'Access temporarily blocked.', Math.ceil((b.until - now()) / 1000)); }
+        // A blocked address may still reach /api/admin/*: those routes require a signed-in admin, and a verified admin
+        // automatically lifts the block on their own address (trustAdmin). Otherwise an admin could never unblock themselves.
+        if (b && !path.startsWith('/api/admin')) { store?.log({ ip, type: 'blocked_request', severity: 'low', action: 'blocked', method: req.method, path, details: { reason: b.reason } }); return deny(res, 403, 'Access temporarily blocked.', Math.ceil((b.until - now()) / 1000)); }
         if (isHoneypot(path)) { strike(ip, 'honeypot', 12, META(req)); return deny(res, 404, 'Not found'); }
         const ua = req.headers['user-agent'] || '';
         if (isScannerUa(ua)) { strike(ip, 'scanner_ua', 8, { ...META(req), details: { ua: ua.slice(0, 80) } }); return deny(res, 403, 'Forbidden'); }
