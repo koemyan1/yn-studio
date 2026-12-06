@@ -33,7 +33,7 @@ on conflict (key) do nothing;
 -- 2) prices + switches (exactly one row, id = 1)
 create table if not exists public.cd_settings (
   id                   integer primary key default 1 check (id = 1),
-  enabled              boolean not null default false,          -- the whole CD service
+  enabled              boolean not null default true,           -- the whole CD service (ON by default; the admin can switch it off in Admin -> CDs)
   shop_enabled         boolean not null default true,           -- the "ready-made CDs" list
   custom_enabled       boolean not null default true,           -- "make my own album"
   base_price           numeric(10,2) not null default 1.00 check (base_price >= 0 and base_price <= 10000),          -- every custom CD: the blank disc + burning
@@ -46,6 +46,9 @@ create table if not exists public.cd_settings (
   updated_at           timestamptz not null default now()
 );
 insert into public.cd_settings (id) values (1) on conflict (id) do nothing;
+-- The CD service is meant to be always on: also switch it on if an earlier run of this file created it switched off.
+alter table public.cd_settings alter column enabled set default true;
+update public.cd_settings set enabled = true where id = 1 and enabled = false;   -- (so re-running this file switches it back on)
 
 -- 3) "how many songs" choices the customer can pick (16, 30, 50 ... whatever the admin adds)
 create table if not exists public.cd_song_tiers (
@@ -136,8 +139,8 @@ create policy "cd media admin" on storage.objects for all to authenticated
   using (bucket_id = 'cd-media' and public.yn_svc_is_admin())
   with check (bucket_id = 'cd-media' and public.yn_svc_is_admin());
 
--- 8) starter song choices. Every price is a PLACEHOLDER and the whole service starts SWITCHED OFF:
---    set your real prices in Admin -> CDs, then switch the service on. Re-running this file never adds them twice.
+-- 8) starter song choices. Every price is a PLACEHOLDER and the service is ON: set your real prices in Admin -> CDs.
+--    Re-running this file never adds them twice.
 insert into public.cd_song_tiers (songs, price, sort_order)
 select v.songs, v.price, v.sort_order
 from (values (16, 2.00, 10), (30, 3.50, 20)) as v(songs, price, sort_order)

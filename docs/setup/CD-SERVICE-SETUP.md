@@ -11,7 +11,7 @@ set the number of copies, choose pick-up or delivery, and pay with Bakong KHQR.
 
 ## 2. Set it up (Admin -> CDs)
 - **Prices and switches**: blank CD and burning, plain disc, a gallery picture, the customer's own picture, most CDs per order, and the on/off switches.
-  The service starts OFF with example prices; switch it on when you are ready. A table shows what one custom CD costs for every song choice.
+  The service is ON by default with example prices (16 songs, 30 songs): change them to your real prices. You can still switch it off here. A table shows what one custom CD costs for every song choice.
 - **Song choices**: add as many as you like (16 songs, 30 songs, 50 ...) with a price each. This price is added to the base price per CD.
 - **Cover gallery**: upload pictures customers can put on the disc; each can have an extra price.
 - **Ready-made CDs**: title, artist, picture, number of songs, song list, price.

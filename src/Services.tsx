@@ -300,14 +300,14 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
         <h2 className="svcGroup" data-rv>{tr('Print and copy', 'បោះពុម្ព និងថតចម្លង')}</h2>
         <div className="svcList">
           {PRINT_COPY.map((s, i) => renderCard(s, i))}
-          {cd.on && (
+          {(
             <article className="svcCard" data-rv style={{ ['--svc' as any]: '#0b7f72', ['--svc-fg' as any]: '#fff', ['--i' as any]: PRINT_COPY.length }}>
               <div className="svcInk"><Disc /></div>
               <div className="svcBody">
                 <h3>{tr('CD', 'ស៊ីឌី')}</h3>
                 <ul className="svcTags">{(isKm() ? ['អាល់ប៊ុមផ្ទាល់ខ្លួន', 'ជ្រើសចំនួនបទ', 'ជ្រើសគម្រប'] : ['Your own album', 'Choose songs', 'Pick the cover']).map(t => <li key={t}>{t}</li>)}</ul>
-                <button type="button" className="svcAsk" disabled={!(api && PayModal && bakongOn === true)} onClick={() => (cd.custom ? setCdSheet(true) : nav('/services/cd'))}>{tr('Order now', 'បញ្ជាទិញឥឡូវនេះ')}</button>
-                <button type="button" className="svcLink" onClick={() => nav('/services/cd')}>{tr('Browse ready-made CDs', 'មើលស៊ីឌីដែលមានស្រាប់')}</button>
+                <button type="button" className="svcAsk" disabled={!cd.on || !(api && PayModal && bakongOn === true)} onClick={() => (cd.custom ? setCdSheet(true) : nav('/services/cd'))}>{cd.on ? tr('Order now', 'បញ្ជាទិញឥឡូវនេះ') : tr('Coming soon', 'ឆាប់ៗនេះ')}</button>
+                {cd.on && <button type="button" className="svcLink" onClick={() => nav('/services/cd')}>{tr('Browse ready-made CDs', 'មើលស៊ីឌីដែលមានស្រាប់')}</button>}
               </div>
             </article>
           )}
