@@ -160,7 +160,7 @@ function DiscArt({ image, label, spin }: { image?: string; label?: string; spin?
 type Mode = { kind: 'custom' } | { kind: 'ready'; product: CdProduct };
 type Picked = { path: string; name: string };
 
-function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
+export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
   data: CdData; mode: Mode; api: Api; PayModal: React.ComponentType<PayProps>; onClose: () => void; onChanged: () => void;
 }) {
   useLang();
@@ -463,6 +463,15 @@ function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
       {paying && <PayModal svc={paying} onClose={() => { setPaying(null); onChanged(); }} onPaid={() => { setPaying(null); onChanged(); onClose(); }} />}
     </div>
   );
+}
+
+/** The "make my own album" sheet opened straight from the Services page (like the other services). Loads the CD tables itself. */
+export function CdOrderSheet({ api, PayModal, onClose, onChanged }: { api: Api; PayModal: React.ComponentType<PayProps>; onClose: () => void; onChanged: () => void }) {
+  const data = useCdData();
+  const unavailable = data !== undefined && (!data || !data.settings.enabled || !data.settings.custom_enabled || data.tiers.length === 0);
+  useEffect(() => { if (unavailable) onClose(); }, [unavailable, onClose]);
+  if (!data || unavailable) return null;
+  return <CdSheet data={data} mode={{ kind: 'custom' }} api={api} PayModal={PayModal} onClose={onClose} onChanged={onChanged} />;
 }
 
 /* ============================================ the page ============================================ */

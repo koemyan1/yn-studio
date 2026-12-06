@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen, Check, Copy, Disc, Download, ExternalLink, FileText, Heart, ImagePlus, LayoutTemplate, Lightbulb, PenTool,
   Printer, Send, Smartphone, Trash2, X,
@@ -168,20 +168,24 @@ function useReveal(dep: unknown) {
 }
 
 /** Is the CD service switched on (Admin -> CDs)? Keeps the card hidden until the SQL is installed and the admin turns it on. */
-function useCdEnabled(): boolean {
-  const [on, setOn] = useState(false);
+function useCdEnabled(): { on: boolean; custom: boolean } {
+  const [st, setSt] = useState({ on: false, custom: false });
   useEffect(() => {
     let live = true;
-    supabase.from('cd_settings').select('enabled').eq('id', 1).maybeSingle().then(({ data, error }: any) => { if (live) setOn(!error && data?.enabled === true); }, () => {});
+    supabase.from('cd_settings').select('enabled,custom_enabled').eq('id', 1).maybeSingle().then(({ data, error }: any) => {
+      if (live) setSt({ on: !error && data?.enabled === true, custom: !error && data?.enabled === true && data?.custom_enabled !== false });
+    }, () => {});
     return () => { live = false; };
   }, []);
-  return on;
+  return st;
 }
+const CdOrderSheetL = lazy(() => import('./Cd').then(m => ({ default: m.CdOrderSheet })));
 
 export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   useLang();
   const nav = useNavigate();
-  const cdOn = useCdEnabled();
+  const cd = useCdEnabled();
+  const [cdSheet, setCdSheet] = useState(false);
   const [open, setOpen] = useState<Service | null>(null);
   // pay-first shop: used for a service only when it is switched on, has a price, and Bakong works. Otherwise the old request form stays.
   const catalog = useServiceCatalog();
@@ -293,22 +297,21 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
         </article>
         <div style={{ height: 22 }} />
 
-        {cdOn && (
-          <>
-            <article className="svcCard" data-rv style={{ ['--svc' as any]: '#0b7f72', ['--svc-fg' as any]: '#fff', ['--i' as any]: 0 }}>
+        <h2 className="svcGroup" data-rv>{tr('Print and copy', 'បោះពុម្ព និងថតចម្លង')}</h2>
+        <div className="svcList">
+          {PRINT_COPY.map((s, i) => renderCard(s, i))}
+          {cd.on && (
+            <article className="svcCard" data-rv style={{ ['--svc' as any]: '#0b7f72', ['--svc-fg' as any]: '#fff', ['--i' as any]: PRINT_COPY.length }}>
               <div className="svcInk"><Disc /></div>
               <div className="svcBody">
-                <h3>{tr('CD service', 'សេវាស៊ីឌី')}</h3>
-                <ul className="svcTags">{(isKm() ? ['ស៊ីឌីដែលមានស្រាប់', 'អាល់ប៊ុមផ្ទាល់ខ្លួន', 'ជ្រើសគម្រប'] : ['Ready-made CDs', 'Your own album', 'Pick the cover']).map(t => <li key={t}>{t}</li>)}</ul>
-                <button type="button" className="svcAsk" onClick={() => nav('/services/cd')}>{tr('Order a CD', 'បញ្ជាទិញស៊ីឌី')}</button>
+                <h3>{tr('CD', 'ស៊ីឌី')}</h3>
+                <ul className="svcTags">{(isKm() ? ['អាល់ប៊ុមផ្ទាល់ខ្លួន', 'ជ្រើសចំនួនបទ', 'ជ្រើសគម្រប'] : ['Your own album', 'Choose songs', 'Pick the cover']).map(t => <li key={t}>{t}</li>)}</ul>
+                <button type="button" className="svcAsk" disabled={!(api && PayModal && bakongOn === true)} onClick={() => (cd.custom ? setCdSheet(true) : nav('/services/cd'))}>{tr('Order now', 'បញ្ជាទិញឥឡូវនេះ')}</button>
+                <button type="button" className="svcLink" onClick={() => nav('/services/cd')}>{tr('Browse ready-made CDs', 'មើលស៊ីឌីដែលមានស្រាប់')}</button>
               </div>
             </article>
-            <div style={{ height: 22 }} />
-          </>
-        )}
-
-        <h2 className="svcGroup" data-rv>{tr('Print and copy', 'បោះពុម្ព និងថតចម្លង')}</h2>
-        <div className="svcList">{PRINT_COPY.map((s, i) => renderCard(s, i))}</div>
+          )}
+        </div>
 
         <h2 className="svcGroup" data-rv>{tr('Design', 'រចនា')}</h2>
         <div className="svcList">{DESIGN.map((s, i) => renderCard(s, i))}</div>
@@ -344,6 +347,7 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
       {shop && api && PayModal && catalog?.[shop.k] && (
         <ServiceOrderSheet svc={shop} cat={catalog[shop.k]} api={api} PayModal={PayModal} onClose={() => setShop(null)} onChanged={loadOrders} />
       )}
+      {cdSheet && api && PayModal && <Suspense fallback={null}><CdOrderSheetL api={api} PayModal={PayModal} onClose={() => setCdSheet(false)} onChanged={loadOrders} /></Suspense>}
       {payOrder && PayModal && <PayModal svc={{ orderId: payOrder }} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
       <Nav />
     </>
