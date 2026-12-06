@@ -304,7 +304,7 @@ export function AdminServiceOrders({ Shell }: { Shell: Shell }) {
       <div className="saPage">
         {fatal && <p className="saErr">{fatal}</p>}
         <div className="saFilters">
-          <select value={fService} onChange={e => setFService(e.target.value)} aria-label="Filter by service"><option value="">All services</option>{KEYS.map(k => <option key={k} value={k}>{names[k] || k}</option>)}</select>
+          <select value={fService} onChange={e => setFService(e.target.value)} aria-label="Filter by service"><option value="">All services</option>{[...KEYS, 'cd'].map(k => <option key={k} value={k}>{names[k] || k}</option>)}</select>
           <select value={fStatus} onChange={e => setFStatus(e.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{STATUSES.map(s => <option key={s} value={s}>{nice(s)}</option>)}</select>
           <button className="saBtns" onClick={load} style={{ minHeight: 44, padding: '0 14px', borderRadius: 12, border: '1.5px solid var(--line,#e9e2f4)', background: 'var(--card,#fff)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}><RefreshCw size={15} /> Refresh</button>
           <Link to="/admin/service-prices" className="muted" style={{ alignSelf: 'center' }}>Edit prices</Link>
@@ -399,7 +399,7 @@ function OrderDetail({ o, person, name, onChanged, onClose }: { o: any; person: 
       <div className="saItem">
         <b>{o.price_label}</b> <span className="muted">{money(o.unit_price)} × {o.quantity} = {money(o.subtotal)}{Number(o.delivery_fee) > 0 ? ` + delivery ${money(o.delivery_fee)}` : ''}</span>
         {choices.map((c, i) => (
-          <div key={i}>{c.group_en}: {c.type === 'text' ? <i>“{c.text}”</i> : c.type === 'number' ? <b>{c.number}</b> : (c.options || []).map((x: any) => x.label_en).join(', ')}{Number(c.amount) > 0 ? <span className="muted"> (+{money(c.amount)})</span> : null}</div>
+          <div key={i} style={{ whiteSpace: 'pre-wrap' }}>{c.group_en}: {c.type === 'text' ? <i>“{c.text}”</i> : c.type === 'number' ? <b>{c.number}</b> : (c.options || []).map((x: any) => x.label_en).join(', ')}{Number(c.amount) > 0 ? <span className="muted"> (+{money(c.amount)})</span> : null}{typeof c.image_url === 'string' && /^https:\/\//.test(c.image_url) ? <div><img src={c.image_url} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, marginTop: 4 }} /></div> : null}</div>
         ))}
         {o.customer_note && <div><b>Note:</b> {o.customer_note}</div>}
       </div>

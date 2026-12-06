@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, Check, Copy, Download, ExternalLink, FileText, Heart, ImagePlus, LayoutTemplate, Lightbulb, PenTool,
+  BookOpen, Check, Copy, Disc, Download, ExternalLink, FileText, Heart, ImagePlus, LayoutTemplate, Lightbulb, PenTool,
   Printer, Send, Smartphone, Trash2, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -167,9 +167,21 @@ function useReveal(dep: unknown) {
   }, [dep]);
 }
 
+/** Is the CD service switched on (Admin -> CDs)? Keeps the card hidden until the SQL is installed and the admin turns it on. */
+function useCdEnabled(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    supabase.from('cd_settings').select('enabled').eq('id', 1).maybeSingle().then(({ data, error }: any) => { if (live) setOn(!error && data?.enabled === true); }, () => {});
+    return () => { live = false; };
+  }, []);
+  return on;
+}
+
 export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   useLang();
   const nav = useNavigate();
+  const cdOn = useCdEnabled();
   const [open, setOpen] = useState<Service | null>(null);
   // pay-first shop: used for a service only when it is switched on, has a price, and Bakong works. Otherwise the old request form stays.
   const catalog = useServiceCatalog();
@@ -281,6 +293,20 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
         </article>
         <div style={{ height: 22 }} />
 
+        {cdOn && (
+          <>
+            <article className="svcCard" data-rv style={{ ['--svc' as any]: '#0b7f72', ['--svc-fg' as any]: '#fff', ['--i' as any]: 0 }}>
+              <div className="svcInk"><Disc /></div>
+              <div className="svcBody">
+                <h3>{tr('CD service', 'សេវាស៊ីឌី')}</h3>
+                <ul className="svcTags">{(isKm() ? ['ស៊ីឌីដែលមានស្រាប់', 'អាល់ប៊ុមផ្ទាល់ខ្លួន', 'ជ្រើសគម្រប'] : ['Ready-made CDs', 'Your own album', 'Pick the cover']).map(t => <li key={t}>{t}</li>)}</ul>
+                <button type="button" className="svcAsk" onClick={() => nav('/services/cd')}>{tr('Order a CD', 'បញ្ជាទិញស៊ីឌី')}</button>
+              </div>
+            </article>
+            <div style={{ height: 22 }} />
+          </>
+        )}
+
         <h2 className="svcGroup" data-rv>{tr('Print and copy', 'បោះពុម្ព និងថតចម្លង')}</h2>
         <div className="svcList">{PRINT_COPY.map((s, i) => renderCard(s, i))}</div>
 
@@ -297,7 +323,7 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
                 {orders.map(o => {
                   const s = ALL.find(x => x.k === o.service_key);
                   const c = catalog?.[o.service_key]?.service;
-                  const title = (isKm() && c?.name_km) || c?.name_en || (s ? tr(s.en, s.km) : o.service_key);
+                  const title = o.service_key === 'cd' ? 'CD · ' + (o.price_label || '') : (isKm() && c?.name_km) || c?.name_en || (s ? tr(s.en, s.km) : o.service_key);
                   return <ServiceOrderCard key={o.id} o={o} title={title} onPay={setPayOrder} />;
                 })}
               </ul>

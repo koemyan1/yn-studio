@@ -1,0 +1,564 @@
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Check, Disc, ExternalLink, ImagePlus, Minus, Music, Plus, Store, Trash2, Truck, X } from 'lucide-react';
+import { supabase } from './supabase';
+import { tr, useLang } from './lang';
+import { MAX_FILES, MAX_MB, FILE_ACCEPT, fileProblem, uploadPrivate } from './serviceFiles';
+import { cleanPhone } from '../shared/serviceMath.js';
+import { computeCdQuote } from '../shared/cdMath.js';
+import type { CdCover, CdProduct, CdSelection, CdSettings, CdTier } from '../shared/cdMath.js';
+import { ServiceOrderCard, fetchMyOrders, loc, mapsLink, useOrderLive } from './ServiceOrder';
+import type { Api, MyOrder, PayProps } from './ServiceOrder';
+import './serviceShop.css';
+import './cd.css';
+
+/* ---------------------------------------------------------------------------------------------
+   CD service (customer): /services/cd. Setup: docs/setup/CD-SERVICE-SETUP.md, SQL: supabase-cd-service.sql
+   - "Ready-made CDs": the CDs the admin added (Admin -> CDs).
+   - "Make my own album": pick how many songs, plain disc or a picture (gallery or your own), write the songs, copies.
+   Every price comes from the admin's tables. The total you see is a PREVIEW computed with the same shared maths the
+   server uses (shared/cdMath.js); the server recomputes everything and ignores any price sent from here.
+   A CD order is an ordinary service order: it is paid with Bakong KHQR and followed in "Your CD orders".
+   --------------------------------------------------------------------------------------------- */
+
+const MapPanel = lazy(() => import('./mapCheckout').then(m => ({ default: m.MapDeliveryPanel })));
+const PinMapL = lazy(() => import('./mapCheckout').then(m => ({ default: m.PinMap })));
+
+const money = (n: number) => '$' + Number(n || 0).toFixed(2);
+const num = (v: any) => Number(v);
+const MAX_EXTRA_FILES = MAX_FILES - 1;                       // one file slot is kept for the cover picture
+const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const INK = '#0b7f72';
+
+/** The lowest price of one custom CD (cheapest song choice + cheapest cover choice), for the "From $x" line. */
+function fromPrice(d: CdData) {
+  const s = d.settings;
+  const covers = [s.plain_cover_price, s.upload_cover_price, ...(d.covers.length ? [s.picture_cover_price + Math.min(...d.covers.map(c => c.extra_price))] : [])];
+  return s.base_price + Math.min(...d.tiers.map(t => t.price)) + Math.min(...covers);
+}
+
+export type CdData = { settings: CdSettings; tiers: CdTier[]; covers: CdCover[]; products: CdProduct[] };
+
+/** undefined = loading, null = the CD tables are not set up (or unreachable). */
+export function useCdData(): CdData | null | undefined {
+  const [data, setData] = useState<CdData | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const [s, t, c, p] = await Promise.all([
+          supabase.from('cd_settings').select('*').eq('id', 1).maybeSingle(),
+          supabase.from('cd_song_tiers').select('*').eq('enabled', true).order('sort_order'),
+          supabase.from('cd_covers').select('*').eq('enabled', true).order('sort_order'),
+          supabase.from('cd_products').select('*').eq('enabled', true).order('sort_order').order('created_at', { ascending: false }),
+        ]);
+        if (s.error || t.error || c.error || p.error || !s.data) throw s.error || t.error || c.error || p.error || new Error('no settings');
+        const st: any = s.data;
+        const out: CdData = {
+          settings: {
+            enabled: st.enabled === true, shop_enabled: st.shop_enabled !== false, custom_enabled: st.custom_enabled !== false,
+            base_price: num(st.base_price), plain_cover_price: num(st.plain_cover_price), picture_cover_price: num(st.picture_cover_price), upload_cover_price: num(st.upload_cover_price),
+            max_copies: num(st.max_copies) || 20, note_en: st.note_en || '', note_km: st.note_km || '',
+          },
+          tiers: ((t.data as any[]) || []).map(r => ({ ...r, price: num(r.price) })),
+          covers: ((c.data as any[]) || []).map(r => ({ ...r, extra_price: num(r.extra_price) })),
+          products: ((p.data as any[]) || []).map(r => ({ ...r, price: num(r.price) })),
+        };
+        if (live) setData(out);
+      } catch {
+        if (live) setData(null);
+      }
+    })();
+    return () => { live = false; };
+  }, []);
+  return data;
+}
+
+/* ============================================ pick up / delivery ============================================ */
+
+type Pin = { lat: number; lng: number; label: string };
+
+function useFulfilment() {
+  const [ful, setFul] = useState<'pickup' | 'delivery'>('pickup');
+  const [cfg, setCfg] = useState<any>(null);
+  const [pin, setPin] = useState<Pin | null>(null);
+  const [deliv, setDeliv] = useState<{ phone: string; address: string } | null>(null);
+  const [initialPt, setInitialPt] = useState<{ lat: number; lng: number } | null>(null);
+  const [dForm, setDForm] = useState({ name: '', phone: '', city: '', notes: '' });
+  const [makeDefault, setMakeDefault] = useState(false);
+
+  // store + delivery prices (admin Settings) and the customer's saved details
+  useEffect(() => {
+    supabase.from('delivery_settings').select('*').eq('id', 1).maybeSingle().then(({ data }: any) => setCfg(data || {}));
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      const u = data.user?.id;
+      if (!u) return;
+      const r = await supabase.from('profiles').select('name,phone,delivery_address,delivery_lat,delivery_lng').eq('user_id', u).maybeSingle();
+      const p: any = r.data;
+      if (!p) return;
+      setDForm(f => ({ ...f, name: p.name || '', phone: p.phone || '' }));
+      if (p.delivery_lat != null && p.delivery_lng != null) setInitialPt({ lat: Number(p.delivery_lat), lng: Number(p.delivery_lng) });
+    })();
+  }, []);
+
+  const store = cfg && Number.isFinite(num(cfg.store_lat)) && Number.isFinite(num(cfg.store_lng)) ? { lat: num(cfg.store_lat), lng: num(cfg.store_lng) } : null;
+  return { ful, setFul, cfg, pin, setPin, deliv, setDeliv, initialPt, dForm, setDForm, makeDefault, setMakeDefault, store };
+}
+type Fulfil = ReturnType<typeof useFulfilment>;
+
+function FulfilmentSection({ f, setErr }: { f: Fulfil; setErr: (s: string) => void }) {
+  const { ful, setFul, cfg, pin, setPin, setDeliv, store } = f;
+  return (
+    <div className="ssGroup">
+      <span className="ssLabel">{tr('How do you want it?', 'តើអ្នកចង់បានដោយរបៀបណា?')}</span>
+      <div className="ssTwo" role="radiogroup" aria-label={tr('Pick up or delivery', 'មកយក ឬដឹកជញ្ជូន')}>
+        <button type="button" role="radio" aria-checked={ful === 'pickup'} className={'ssBig' + (ful === 'pickup' ? ' on' : '')} onClick={() => { setFul('pickup'); setErr(''); }}><Store /><b>{tr('Pick up', 'មកយក')}</b><small>{tr('Free', 'ឥតគិតថ្លៃ')}</small></button>
+        <button type="button" role="radio" aria-checked={ful === 'delivery'} className={'ssBig' + (ful === 'delivery' ? ' on' : '')} onClick={() => { setFul('delivery'); setErr(''); }}><Truck /><b>{tr('Delivery', 'ដឹកជញ្ជូន')}</b></button>
+      </div>
+
+      {ful === 'pickup' && (
+        <div className="ssStore">
+          <b>{cfg?.store_name || tr('Our store', 'ហាងរបស់យើង')}</b>
+          {cfg?.store_address && <p>{cfg.store_address}</p>}
+          {store && <Suspense fallback={<div className="ssMap" style={{ height: 180 }} />}><PinMapL at={store} emoji="🏪" /></Suspense>}
+          {mapsLink(cfg, store) && <a className="ssLinkBtn" href={mapsLink(cfg, store)} target="_blank" rel="noreferrer"><ExternalLink />{tr('Open in Maps', 'បើកក្នុងផែនទី')}</a>}
+        </div>
+      )}
+
+      {ful === 'delivery' && (
+        <Suspense fallback={<div className="mapLazyHold" />}>
+          <MapPanel
+            store={store} cfg={cfg} initial={f.initialPt} form={f.dForm} setForm={f.setDForm} makeDefault={f.makeDefault} setMakeDefault={f.setMakeDefault}
+            pin={pin} hideTrackNote setMsg={setErr}
+            onConfirm={(p: any, d: any) => {
+              const phone = cleanPhone(d.phone);
+              if (!phone) { setErr(tr('Enter a valid phone number.', 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ។')); return; }
+              setErr(''); setPin(p);
+              setDeliv({ phone, address: [p.label, d.delivery_notes].filter(Boolean).join(' · ').slice(0, 300) });
+            }}
+            onEdit={() => { setPin(null); setDeliv(null); }}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+/* ============================================ the disc ============================================ */
+
+/** A round picture of the disc: the chosen cover, or a plain silver disc. */
+function DiscArt({ image, label, spin }: { image?: string; label?: string; spin?: boolean }) {
+  return (
+    <div className={'cdDisc' + (image ? ' pic' : '') + (spin ? ' spin' : '')} style={image ? { backgroundImage: `url("${image}")` } : undefined} role="img" aria-label={label || tr('CD', 'ស៊ីឌី')}>
+      <i aria-hidden="true" />
+    </div>
+  );
+}
+
+/* ============================================ the order sheet ============================================ */
+
+type Mode = { kind: 'custom' } | { kind: 'ready'; product: CdProduct };
+type Picked = { path: string; name: string };
+
+function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
+  data: CdData; mode: Mode; api: Api; PayModal: React.ComponentType<PayProps>; onClose: () => void; onChanged: () => void;
+}) {
+  useLang();
+  const { settings, tiers, covers } = data;
+  const custom = mode.kind === 'custom';
+  const product = mode.kind === 'ready' ? mode.product : null;
+  const [tierId, setTierId] = useState(tiers[0]?.id || '');
+  const [coverMode, setCoverMode] = useState<'plain' | 'gallery' | 'upload'>('plain');
+  const [coverId, setCoverId] = useState(covers[0]?.id || '');
+  const [own, setOwn] = useState<(Picked & { preview: string }) | null>(null);
+  const [albumTitle, setAlbumTitle] = useState('');
+  const [songs, setSongs] = useState('');
+  const [files, setFiles] = useState<Picked[]>([]);
+  const [copies, setCopies] = useState<number | ''>(1);
+  const [note, setNote] = useState('');
+  const [upBusy, setUpBusy] = useState(false);
+  const f = useFulfilment();
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [order, setOrder] = useState<{ id: string; sig: string } | null>(null);
+  const [paying, setPaying] = useState<{ orderId: string; first?: any } | null>(null);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !paying) onClose(); };
+    window.addEventListener('keydown', esc);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
+  }, [onClose, paying]);
+  useEffect(() => () => { if (own?.preview) URL.revokeObjectURL(own.preview); }, [own?.preview]);
+
+  const copiesN = copies === '' ? 1 : copies;
+  const selection: CdSelection = product
+    ? { kind: 'ready', product_id: product.id, copies: copiesN }
+    : { kind: 'custom', tier_id: tierId, copies: copiesN, cover: coverMode === 'gallery' ? { mode: 'gallery', cover_id: coverId } : { mode: coverMode } };
+
+  const run = (fulfilment: string, point?: { lat: number; lng: number } | null) => computeCdQuote({
+    settings: data.settings, tiers: data.tiers, covers: data.covers, products: data.products, selection,
+    fulfilment, deliveryCfg: f.cfg, deliveryPoint: point || null,
+  });
+  const sub = run('pickup');
+  const full = f.ful === 'delivery' && f.pin ? run('delivery', f.pin) : sub;
+  const needSongs = custom && songs.trim().length < 3 && files.length === 0;
+  const needPicture = custom && coverMode === 'upload' && !own;
+  const ready = sub.ok && !needSongs && !needPicture && (f.ful === 'pickup' || (!!f.pin && !!f.deliv && full.ok));
+
+  /* ---------- files ---------- */
+  async function pickOwn(list: FileList | null) {
+    const file = list?.[0];
+    if (!file) return;
+    setErr('');
+    if (!COVER_TYPES.includes(file.type)) { setErr(tr('Please choose a JPG, PNG or WebP picture.', 'សូមជ្រើសរើសរូបភាព JPG, PNG ឬ WebP។')); return; }
+    if (file.size > MAX_MB * 1024 * 1024) { setErr(tr(`"${file.name}" is bigger than ${MAX_MB} MB.`, `"${file.name}" ធំជាង ${MAX_MB} MB។`)); return; }
+    setUpBusy(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u.user?.id;
+      if (!uid) throw new Error('auth');
+      const path = await uploadPrivate(uid, file);
+      if (own) supabase.storage.from('service-private').remove([own.path]).catch(() => {});
+      setOwn({ path, name: file.name, preview: URL.createObjectURL(file) });
+    } catch {
+      setErr(tr('Could not upload the picture. Please try again.', 'មិនអាចផ្ទុកឡើងរូបភាពបានទេ។ សូមព្យាយាមម្ដងទៀត។'));
+    } finally { setUpBusy(false); }
+  }
+  function dropOwn() {
+    if (own) supabase.storage.from('service-private').remove([own.path]).catch(() => {});
+    setOwn(null);
+  }
+  async function addFiles(list: FileList | null) {
+    if (!list?.length) return;
+    setErr('');
+    const room = MAX_EXTRA_FILES - files.length;
+    if (room <= 0) { setErr(tr(`You can attach up to ${MAX_EXTRA_FILES} files.`, `អ្នកអាចភ្ជាប់ឯកសារបានរហូតដល់ ${MAX_EXTRA_FILES}។`)); return; }
+    setUpBusy(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u.user?.id;
+      if (!uid) throw new Error('auth');
+      const added: Picked[] = [];
+      for (const file of Array.from(list).slice(0, room)) {
+        const bad = fileProblem(file);
+        if (bad === 'size') { setErr(tr(`"${file.name}" is bigger than ${MAX_MB} MB.`, `"${file.name}" ធំជាង ${MAX_MB} MB។`)); continue; }
+        if (bad === 'type') { setErr(tr('Only pictures and PDF files are allowed.', 'អនុញ្ញាតតែរូបភាព និងឯកសារ PDF ប៉ុណ្ណោះ។')); continue; }
+        added.push({ path: await uploadPrivate(uid, file), name: file.name });
+      }
+      if (added.length) setFiles(x => [...x, ...added]);
+    } catch {
+      setErr(tr('Could not upload the file. Please try again.', 'មិនអាចផ្ទុកឡើងឯកសារបានទេ។ សូមព្យាយាមម្ដងទៀត។'));
+    } finally { setUpBusy(false); }
+  }
+  function dropFile(path: string) {
+    setFiles(x => x.filter(y => y.path !== path));
+    supabase.storage.from('service-private').remove([path]).catch(() => {});
+  }
+
+  /* ---------- pay ---------- */
+  async function submit() {
+    if (busy) return;
+    setErr('');
+    if (!sub.ok) { setErr(sub.error); return; }
+    if (needSongs) { setErr(tr('Write the songs you want, or attach a list of them.', 'សូមសរសេរបទចម្រៀងដែលអ្នកចង់បាន ឬភ្ជាប់បញ្ជីបទចម្រៀង។')); return; }
+    if (needPicture) { setErr(tr('Upload the picture you want on the disc.', 'សូមផ្ទុកឡើងរូបភាពដែលអ្នកចង់បានលើឌីស។')); return; }
+    if (f.ful === 'delivery' && (!f.pin || !f.deliv)) { setErr(tr('Choose your delivery location on the map first.', 'សូមជ្រើសរើសទីតាំងដឹកជញ្ជូនលើផែនទីជាមុនសិន។')); return; }
+    if (!full.ok) { setErr(full.error); return; }
+    const body = {
+      kind: mode.kind, copies: copiesN, note: note.trim(),
+      ...(product ? { product_id: product.id } : {
+        tier_id: tierId, cover: coverMode === 'gallery' ? { mode: 'gallery', cover_id: coverId } : { mode: coverMode },
+        album_title: albumTitle.trim(), songs: songs.trim(), cover_file: coverMode === 'upload' ? own?.path : undefined, files: files.map(x => x.path),
+      }),
+      fulfilment: f.ful,
+      delivery: f.ful === 'delivery' && f.pin && f.deliv ? { lat: f.pin.lat, lng: f.pin.lng, phone: f.deliv.phone, address: f.deliv.address } : undefined,
+    };
+    const sig = JSON.stringify(body);
+    if (order && order.sig === sig) { setPaying({ orderId: order.id }); return; }   // same form: pay the order we already made
+    setBusy(true);
+    try {
+      const j = await api('/api/cd/order', body);
+      if (j?.paid) { onChanged(); onClose(); return; }
+      setOrder({ id: j.order_id, sig });
+      setPaying({ orderId: j.order_id, first: j });
+    } catch (e: any) {
+      setErr(e?.message || tr('Could not start the payment. Please try again.', 'មិនអាចចាប់ផ្តើមការទូទាត់បានទេ។ សូមព្យាយាមម្ដងទៀត។'));
+    } finally { setBusy(false); }
+  }
+
+  /* ---------- pieces ---------- */
+  const q = sub.ok ? sub.quote : null;
+  const fq = full.ok ? full.quote : null;
+  const coverPreview = product ? product.image_url
+    : coverMode === 'gallery' ? covers.find(c => c.id === coverId)?.image_url
+    : coverMode === 'upload' ? own?.preview : undefined;
+  const picturePrice = settings.picture_cover_price;
+  const coverHint = (m: 'plain' | 'gallery' | 'upload') => {
+    const p = m === 'plain' ? settings.plain_cover_price : m === 'upload' ? settings.upload_cover_price : picturePrice;
+    return p > 0 ? `+${money(p)}` : tr('Free', 'ឥតគិតថ្លៃ');
+  };
+  const stepper = (
+    <div className="ssGroup">
+      <span className="ssLabel">{tr('How many CDs?', 'តើចង់បានស៊ីឌីប៉ុន្មាន?')}</span>
+      <div className="ssStep">
+        <button type="button" aria-label={tr('Less', 'តិចជាង')} onClick={() => setCopies(Math.max(1, copiesN - 1))} disabled={copiesN <= 1}><Minus /></button>
+        <input inputMode="numeric" aria-label={tr('How many CDs?', 'តើចង់បានស៊ីឌីប៉ុន្មាន?')} value={copies} placeholder="1"
+          onChange={e => { const t = e.target.value.replace(/\D/g, ''); setCopies(t === '' ? '' : Math.min(settings.max_copies, Number(t))); setErr(''); }}
+          onBlur={() => { if (copies === '' || copies < 1) setCopies(1); }} />
+        <button type="button" aria-label={tr('More', 'ច្រើនជាង')} onClick={() => setCopies(Math.min(settings.max_copies, copiesN + 1))} disabled={copiesN >= settings.max_copies}><Plus /></button>
+        <small>1–{settings.max_copies}</small>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="svcScrim" role="presentation" onClick={() => { if (!paying) onClose(); }}>
+      <div className="svcSheet ssSheet cdSheet" role="dialog" aria-modal="true" aria-label={custom ? tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ') : loc(product!.title_en, product!.title_km)}
+        style={{ ['--svc' as any]: INK, ['--svc-fg' as any]: '#fff' }} onClick={e => e.stopPropagation()}>
+        <button type="button" className="svcClose" onClick={onClose} aria-label={tr('Close', 'បិទ')}><X /></button>
+        <header className="svcSheetHead">
+          <span className="svcInk sm"><Disc /></span>
+          <h3>{custom ? tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ') : loc(product!.title_en, product!.title_km)}</h3>
+        </header>
+
+        {/* preview of the disc (custom) or the CD (ready-made) */}
+        <div className="cdHero">
+          <DiscArt key={coverPreview || 'plain'} spin image={coverPreview} label={custom ? tr('Your disc', 'ឌីសរបស់អ្នក') : loc(product!.title_en, product!.title_km)} />
+          <div className="cdHeroText">
+            {custom ? <b>{albumTitle.trim() || tr('Your album', 'អាល់ប៊ុមរបស់អ្នក')}</b> : <b>{loc(product!.title_en, product!.title_km)}</b>}
+            {product?.artist && <span>{product.artist}</span>}
+            {product && product.songs > 0 && <span>{tr(`${product.songs} songs`, `${product.songs} បទចម្រៀង`)}</span>}
+            {custom && <span>{coverMode === 'plain' ? tr('Plain disc', 'ឌីសធម្មតា') : tr('Picture disc', 'ឌីសមានរូបភាព')}</span>}
+          </div>
+        </div>
+
+        {product && (product.desc_en || product.desc_km) && <p className="ssHint">{loc(product.desc_en, product.desc_km)}</p>}
+        {product && product.tracklist.trim() && (
+          <details className="cdTracks">
+            <summary><Music />{tr('Songs on this CD', 'បទចម្រៀងក្នុងស៊ីឌីនេះ')}</summary>
+            <ol>{product.tracklist.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 200).map((s, i) => <li key={i}>{s}</li>)}</ol>
+          </details>
+        )}
+
+        {custom && (
+          <>
+            {/* 1. how many songs */}
+            <div className="ssGroup" role="radiogroup" aria-label={tr('Number of songs', 'ចំនួនបទចម្រៀង')}>
+              <span className="ssLabel">{tr('How many songs?', 'តើមានបទចម្រៀងប៉ុន្មាន?')}</span>
+              <div className="ssChips">
+                {tiers.map(t => (
+                  <button type="button" key={t.id} role="radio" aria-checked={tierId === t.id} className={'ssChip' + (tierId === t.id ? ' on' : '')} onClick={() => { setTierId(t.id); setErr(''); }}>
+                    <span>{t.label_en.trim() ? loc(t.label_en, t.label_km) : tr(`${t.songs} song${t.songs === 1 ? '' : 's'}`, `${t.songs} បទចម្រៀង`)}</span>
+                    <small>{t.price > 0 ? `+${money(t.price)}` : tr('Included', 'រួមបញ្ចូល')}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. the songs */}
+            <label className="ssGroup">
+              <span className="ssLabel">{tr('Album name', 'ឈ្មោះអាល់ប៊ុម')}<em>{tr('optional', 'ស្រេចចិត្ត')}</em></span>
+              <input className="cdInput" maxLength={80} value={albumTitle} onChange={e => setAlbumTitle(e.target.value)} placeholder={tr('For example: Road trip mix', 'ឧទាហរណ៍៖ បទសម្រាប់ធ្វើដំណើរ')} />
+            </label>
+            <label className="ssGroup">
+              <span className="ssLabel">{tr('Which songs do you want?', 'តើអ្នកចង់បានបទចម្រៀងអ្វីខ្លះ?')}</span>
+              <textarea rows={5} maxLength={3000} value={songs} onChange={e => { setSongs(e.target.value); setErr(''); }}
+                placeholder={tr('One song per line (song and singer), or paste a playlist / Google Drive / Telegram link.', 'មួយបទក្នុងមួយបន្ទាត់ (ឈ្មោះបទ និងអ្នកចម្រៀង) ឬបិទភ្ជាប់តំណបញ្ជីចាក់ / Google Drive / Telegram។')} />
+              <span className="ssHint">{tr('You can also attach a picture or PDF of your list below.', 'អ្នកក៏អាចភ្ជាប់រូបភាព ឬ PDF នៃបញ្ជីរបស់អ្នកខាងក្រោម។')}</span>
+            </label>
+            <div className="ssGroup">
+              {files.length > 0 && (
+                <ul className="ssFiles">
+                  {files.map(x => <li key={x.path}><span>{x.name}</span><button type="button" onClick={() => dropFile(x.path)} aria-label={tr('Remove file', 'លុបឯកសារ')}><Trash2 /></button></li>)}
+                </ul>
+              )}
+              {files.length < MAX_EXTRA_FILES && (
+                <label className="svcFile">
+                  <ImagePlus />
+                  <span><b>{upBusy ? tr('Uploading…', 'កំពុងផ្ទុកឡើង…') : tr('Attach a song list', 'ភ្ជាប់បញ្ជីបទចម្រៀង')}</b><small>{tr(`Picture or PDF, up to ${MAX_MB} MB`, `រូបភាព ឬ PDF រហូតដល់ ${MAX_MB} MB`)}</small></span>
+                  <input hidden type="file" multiple accept={FILE_ACCEPT} disabled={upBusy} onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
+                </label>
+              )}
+            </div>
+
+            {/* 3. the cover */}
+            <div className="ssGroup" role="radiogroup" aria-label={tr('Disc cover', 'គម្រប់ឌីស')}>
+              <span className="ssLabel">{tr('What goes on the disc?', 'តើចង់បានអ្វីលើឌីស?')}</span>
+              <div className="ssChips">
+                <button type="button" role="radio" aria-checked={coverMode === 'plain'} className={'ssChip' + (coverMode === 'plain' ? ' on' : '')} onClick={() => { setCoverMode('plain'); setErr(''); }}>
+                  <span>{tr('Plain disc', 'ឌីសធម្មតា')}</span><small>{tr('No picture', 'គ្មានរូបភាព')} · {coverHint('plain')}</small>
+                </button>
+                {covers.length > 0 && (
+                  <button type="button" role="radio" aria-checked={coverMode === 'gallery'} className={'ssChip' + (coverMode === 'gallery' ? ' on' : '')} onClick={() => { setCoverMode('gallery'); setErr(''); }}>
+                    <span>{tr('Pick a picture', 'ជ្រើសរូបភាព')}</span><small>{tr('From our gallery', 'ពីវិចិត្រសាលរបស់យើង')} · {coverHint('gallery')}</small>
+                  </button>
+                )}
+                <button type="button" role="radio" aria-checked={coverMode === 'upload'} className={'ssChip' + (coverMode === 'upload' ? ' on' : '')} onClick={() => { setCoverMode('upload'); setErr(''); }}>
+                  <span>{tr('My own picture', 'រូបភាពរបស់ខ្ញុំ')}</span><small>{tr('Upload yours', 'ផ្ទុកឡើងរូបរបស់អ្នក')} · {coverHint('upload')}</small>
+                </button>
+              </div>
+
+              {coverMode === 'gallery' && (
+                <div className="cdCovers" role="radiogroup" aria-label={tr('Cover pictures', 'រូបភាពគម្រប')}>
+                  {covers.map(c => (
+                    <button type="button" key={c.id} role="radio" aria-checked={coverId === c.id} className={'cdCover' + (coverId === c.id ? ' on' : '')} onClick={() => { setCoverId(c.id); setErr(''); }}>
+                      <img src={c.image_url} alt="" loading="lazy" />
+                      <span>{loc(c.name_en, c.name_km)}</span>
+                      {c.extra_price > 0 && <small>+{money(c.extra_price)}</small>}
+                      {coverId === c.id && <em aria-hidden="true"><Check /></em>}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {coverMode === 'upload' && (
+                own ? (
+                  <ul className="ssFiles">
+                    <li><span>{own.name}</span><button type="button" onClick={dropOwn} aria-label={tr('Remove picture', 'លុបរូបភាព')}><Trash2 /></button></li>
+                  </ul>
+                ) : (
+                  <label className="svcFile">
+                    <ImagePlus />
+                    <span><b>{upBusy ? tr('Uploading…', 'កំពុងផ្ទុកឡើង…') : tr('Choose the picture for your disc', 'ជ្រើសរូបភាពសម្រាប់ឌីសរបស់អ្នក')}</b><small>{tr(`JPG, PNG or WebP, up to ${MAX_MB} MB. A square picture works best.`, `JPG, PNG ឬ WebP រហូតដល់ ${MAX_MB} MB។ រូបការ៉េល្អបំផុត។`)}</small></span>
+                    <input hidden type="file" accept={COVER_TYPES.join(',')} disabled={upBusy} onChange={e => { pickOwn(e.target.files); e.target.value = ''; }} />
+                  </label>
+                )
+              )}
+            </div>
+          </>
+        )}
+
+        {stepper}
+
+        <label className="ssGroup">
+          <span className="ssLabel">{tr('Anything else we should know?', 'មានអ្វីផ្សេងទៀតដែលយើងគួរដឹង?')}<em>{tr('optional', 'ស្រេចចិត្ត')}</em></span>
+          <textarea rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
+        </label>
+
+        <FulfilmentSection f={f} setErr={setErr} />
+
+        {/* live price summary */}
+        <section className="ssSummary" aria-live="polite" aria-label={tr('Price summary', 'សង្ខេបតម្លៃ')}>
+          {q ? (
+            <dl>
+              {q.lines.map((l, i) => (
+                <div key={i}><dt>{loc(l.label_en, l.label_km)}</dt><dd>{money(l.amount)}</dd></div>
+              ))}
+              {q.quantity > 1 && <div><dt>{tr('Price of one CD', 'តម្លៃស៊ីឌីមួយ')}<small> × {q.quantity}</small></dt><dd>{money(q.subtotal)}</dd></div>}
+              {f.ful === 'delivery' && (
+                <div><dt>{tr('Delivery', 'ដឹកជញ្ជូន')}{fq && fq.distance_km != null && <small> {fq.distance_km.toFixed(1)} km</small>}</dt><dd>{fq ? money(fq.delivery_fee) : tr('choose location', 'ជ្រើសទីតាំង')}</dd></div>
+              )}
+              <div className="ssTotal"><dt>{tr('Total', 'សរុប')}</dt><dd>{money(fq ? fq.total : q.total)}</dd></div>
+            </dl>
+          ) : <p className="ssHint">{sub.ok ? '' : sub.error}</p>}
+        </section>
+
+        {err && <p className="svcErr" role="alert">{err}</p>}
+        <button type="button" className="svcPrimary" disabled={busy || upBusy || !ready} onClick={submit}>
+          {busy ? tr('Preparing…', 'កំពុងរៀបចំ…') : `${tr('Pay now', 'បង់ឥឡូវនេះ')}${ready ? ' · ' + money(fq ? fq.total : q ? q.total : 0) : ''}`}
+        </button>
+      </div>
+      {paying && <PayModal svc={paying} onClose={() => { setPaying(null); onChanged(); }} onPaid={() => { setPaying(null); onChanged(); onClose(); }} />}
+    </div>
+  );
+}
+
+/* ============================================ the page ============================================ */
+
+type Chrome = {
+  Top: React.ComponentType<{ title?: string; back?: boolean }>; Nav: React.ComponentType;
+  api?: Api; bakongOn?: boolean | null; PayModal?: React.ComponentType<PayProps>;
+};
+
+export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
+  useLang();
+  const data = useCdData();
+  const [tab, setTab] = useState<'ready' | 'custom'>('custom');
+  const [sheet, setSheet] = useState<Mode | null>(null);
+  const [orders, setOrders] = useState<MyOrder[]>([]);
+  const [payOrder, setPayOrder] = useState<string | null>(null);
+  const loadOrders = useCallback(() => { fetchMyOrders().then(o => setOrders(o.filter(x => x.service_key === 'cd'))).catch(() => {}); }, []);
+  useEffect(() => { loadOrders(); }, [loadOrders]);
+  useOrderLive(loadOrders);
+
+  const showReady = !!data && data.settings.shop_enabled && data.products.length > 0;
+  const showCustom = !!data && data.settings.custom_enabled && data.tiers.length > 0;
+  // open on a tab that actually exists
+  useEffect(() => { if (data && !showCustom && showReady) setTab('ready'); }, [data, showCustom, showReady]);
+  const canPay = !!(api && PayModal && bakongOn === true);
+  const on = !!data && data.settings.enabled && (showReady || showCustom);
+  const note = data ? loc(data.settings.note_en, data.settings.note_km) : '';
+
+  return (
+    <>
+      <main className="shop svcPage cdPage">
+        <Top title={tr('CD service', 'សេវាស៊ីឌី')} back />
+
+        <section className="cdIntro" aria-labelledby="cdTitle">
+          <div className="cdStage" aria-hidden="true">
+            <DiscArt spin />
+            <span>♪</span><span>♫</span><span>♪</span>
+          </div>
+          <div>
+            <h1 id="cdTitle">{tr('Your music, on a CD.', 'តន្ត្រីរបស់អ្នក នៅលើស៊ីឌី។')}</h1>
+            <p>{tr('Pick a ready-made CD, or make your own album with the songs and the cover you choose.', 'ជ្រើសស៊ីឌីដែលមានស្រាប់ ឬបង្កើតអាល់ប៊ុមផ្ទាល់ខ្លួន ជាមួយបទចម្រៀង និងគម្របដែលអ្នកជ្រើសរើស។')}</p>
+          </div>
+        </section>
+
+        {data === undefined && <p className="wgNote">{tr('Loading…', 'កំពុងផ្ទុក…')}</p>}
+        {data !== undefined && !on && <p className="svcOk cdOff" role="status">{tr('The CD service is not available right now. Please check again soon.', 'សេវាស៊ីឌីមិនទាន់អាចប្រើបានទេ។ សូមត្រឡប់មកមើលម្ដងទៀតឆាប់ៗ។')}</p>}
+        {on && bakongOn === false && <p className="svcErr" role="alert">{tr('Payments are not available right now, so CDs cannot be ordered yet.', 'ការទូទាត់មិនទាន់អាចប្រើបានទេ ដូច្នេះមិនទាន់អាចបញ្ជាទិញស៊ីឌីបានទេ។')}</p>}
+        {on && note && <p className="saNote cdNote">{note}</p>}
+
+        {on && showReady && showCustom && (
+          <div className="cdTabs" role="tablist" aria-label={tr('CD options', 'ជម្រើសស៊ីឌី')}>
+            <button role="tab" aria-selected={tab === 'custom'} className={tab === 'custom' ? 'on' : ''} onClick={() => setTab('custom')}>{tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')}</button>
+            <button role="tab" aria-selected={tab === 'ready'} className={tab === 'ready' ? 'on' : ''} onClick={() => setTab('ready')}>{tr('Ready-made CDs', 'ស៊ីឌីដែលមានស្រាប់')}</button>
+          </div>
+        )}
+
+        {on && showCustom && tab === 'custom' && data && (
+          <section className="cdBuild">
+            <h2>{tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')}</h2>
+            <ul className="cdSteps">
+              <li><b>1</b>{tr('Choose how many songs', 'ជ្រើសចំនួនបទចម្រៀង')}</li>
+              <li><b>2</b>{tr('Write your songs', 'សរសេរបទចម្រៀងរបស់អ្នក')}</li>
+              <li><b>3</b>{tr('Plain disc or a picture', 'ឌីសធម្មតា ឬមានរូបភាព')}</li>
+            </ul>
+            <p className="ssHint">{tr('From', 'ចាប់ពី')} {money(fromPrice(data))} {tr('per CD', 'ក្នុងមួយស៊ីឌី')}</p>
+            <button type="button" className="svcAsk" disabled={!canPay} onClick={() => setSheet({ kind: 'custom' })}>{tr('Start my album', 'ចាប់ផ្តើមអាល់ប៊ុមរបស់ខ្ញុំ')}</button>
+          </section>
+        )}
+
+        {on && showReady && (tab === 'ready' || !showCustom) && data && (
+          <ul className="cdGrid">
+            {data.products.map(p => (
+              <li key={p.id}>
+                <button type="button" className="cdProduct" disabled={!canPay} onClick={() => setSheet({ kind: 'ready', product: p })}>
+                  <span className="cdThumb">{p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <Disc />}</span>
+                  <b>{loc(p.title_en, p.title_km)}</b>
+                  {p.artist && <small>{p.artist}</small>}
+                  <span className="cdPrice">{money(p.price)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {orders.length > 0 && (
+          <section className="svcMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
+            <h2 className="svcGroup">{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
+            <ul className="ssOrders">
+              {orders.map(o => <ServiceOrderCard key={o.id} o={o} title={'CD · ' + (o.price_label || '')} onPay={setPayOrder} />)}
+            </ul>
+          </section>
+        )}
+      </main>
+      {sheet && data && api && PayModal && <CdSheet data={data} mode={sheet} api={api} PayModal={PayModal} onClose={() => setSheet(null)} onChanged={loadOrders} />}
+      {payOrder && PayModal && <PayModal svc={{ orderId: payOrder }} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
+      <Nav />
+    </>
+  );
+}

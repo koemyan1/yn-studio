@@ -18,7 +18,7 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'application/pdf'];
 const FILE_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[A-Za-z0-9._-]{1,120}$/i;
 const KEY = /^[a-z0-9_-]{1,32}$/;
-const OPEN_UNPAID_MAX = 10;
+export const OPEN_UNPAID_MAX = 10;
 
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -55,16 +55,23 @@ export function parseOrderBody(b, userId, { forOrder }) {
     if (out.address.length < 3) return { error: 'Please add an address or a note for the driver.' };
   }
   if (b.files !== undefined) {
-    if (!Array.isArray(b.files) || b.files.length > MAX_FILES) return { error: `You can attach up to ${MAX_FILES} files.` };
-    const seen = new Set();
-    for (const f of b.files) {
-      // path = <your user id>/<uuid>-<name>: only files in YOUR own folder can be attached to YOUR order
-      if (typeof f !== 'string' || !FILE_PATH.test(f) || !f.startsWith(userId + '/') || seen.has(f)) return { error: 'One of the files is not valid. Please upload it again.' };
-      seen.add(f);
-    }
-    out.files = [...seen];
+    const r = cleanFilePaths(b.files, userId);
+    if (r.error) return r;
+    out.files = r.files;
   }
   return out;
+}
+
+/** The attached files of an order: at most `max`, each one a file in the customer's OWN folder of the private bucket, no repeats. */
+export function cleanFilePaths(list, userId, max = MAX_FILES) {
+  if (!Array.isArray(list) || list.length > max) return { error: `You can attach up to ${max} files.` };
+  const seen = new Set();
+  for (const f of list) {
+    // path = <your user id>/<uuid>-<name>: only files in YOUR own folder can be attached to YOUR order
+    if (typeof f !== 'string' || !FILE_PATH.test(f) || !f.startsWith(userId + '/') || seen.has(f)) return { error: 'One of the files is not valid. Please upload it again.' };
+    seen.add(f);
+  }
+  return { files: [...seen] };
 }
 
 export function createServiceShop(deps) {
@@ -255,5 +262,6 @@ export function createServiceShop(deps) {
 
   const timer = setInterval(() => { if (SB.url && SB.service) sweepStale(true).catch(() => {}); }, 3600000);
   timer.unref?.();
-  return { verifyBakongService, syncForUser, sweepStale, loadCatalog, parseOrderBody };
+  // gate / qrFor / checkFiles / loadDeliveryCfg are shared with the CD service (server/cdShop.js): same sign-in checks, same KHQR, same file checks
+  return { verifyBakongService, syncForUser, sweepStale, loadCatalog, parseOrderBody, gate, qrFor, checkFiles, loadDeliveryCfg };
 }

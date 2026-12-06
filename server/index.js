@@ -11,6 +11,7 @@ import { createViewAs } from './viewAs.js';
 import { auditEnv, logEnvAudit } from './security/env.js';
 import { createIntegrity } from './security/integrity.js';
 import { createServiceShop } from './serviceShop.js';
+import { createCdShop } from './cdShop.js';
 import { createSoftwareShop } from './softwareShop.js';
 import { createBookCoverShop } from './bookCover.js';
 import { createIntel } from './security/intel.js';
@@ -748,6 +749,9 @@ app.post('/api/bakong/cv/status', jsonBody, async (req, res) => {
 const serviceShop = createServiceShop({
   app, sb, SB, BK, userFromToken, shield, limited, bakongEnabled, makeBakongQr, findBakongPayment, bakongDelayed, notifyAdmin, jsonBody,
 });
+
+/* CDs: ready-made ones the admin adds + "make my own album". Orders are ordinary service orders (paid and tracked by the code above): server/cdShop.js, supabase-cd-service.sql */
+createCdShop({ app, sb, shield, jsonBody, serviceShop });
 
 /* Paid software downloads ($1 per file by default): server/softwareShop.js, supabase-software-downloads.sql */
 const softwareShop = createSoftwareShop({
