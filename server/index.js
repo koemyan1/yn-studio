@@ -7,6 +7,7 @@ import { createStore } from './security/store.js';
 import { createAlerts } from './security/alerts.js';
 import { createShield } from './security/shield.js';
 import { createAdminApi } from './security/adminApi.js';
+import { createViewAs } from './viewAs.js';
 import { auditEnv, logEnvAudit } from './security/env.js';
 import { createIntegrity } from './security/integrity.js';
 import { createServiceShop } from './serviceShop.js';
@@ -123,6 +124,9 @@ app.use('/api/admin', async (req, res, next) => { if (req.method === 'OPTIONS') 
 app.post('/api/admin/ping', (_req, res) => res.json({ ok: true })); // the admin panel calls this so the shield learns the admin's address (see shield.trustAdmin)
 app.get('/api/admin/env-check', (_req, res) => { res.set('Cache-Control', 'no-store'); res.json(auditEnv()); }); // set/missing only - never values
 app.use('/api/admin/security', adminApi.handler);
+// Admin "use customer account": returns a one-time sign-in token for a customer (never another admin). Admin-only through the default-deny above; audited. See server/viewAs.js.
+const viewAs = createViewAs({ url: SB.url, serviceKey: SB.service, sb, store: secStore });
+app.post('/api/admin/view-as', shield.limiter('view-as', 20), jsonBody, viewAs.handler);
 // Live visitors (who is on the site right now + approximate location). In memory only, nothing stored; see presence.js.
 // POST /api/presence is public (a tiny heartbeat from every customer page); GET /api/admin/live is admin-only through the default-deny above.
 const presence = createPresence({ intel: secIntel }); presence.start();

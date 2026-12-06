@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isPreviewFrame } from './themeLive';
+import { isViewAs } from './viewAs';
 
 const API_BASE: string = (((import.meta as any).env?.VITE_API_BASE_URL as string | undefined) || '').replace(/\/$/, '');
 const KEY = 'yn-sid';
@@ -38,7 +39,7 @@ function post(body: any) {
 }
 
 function beat(path: string) {
-  if (isPreviewFrame() || optedOut()) return;
+  if (isPreviewFrame() || optedOut() || isViewAs()) return;   // an admin using a customer's account is not a visitor
   if (isAdminPath(path)) { if (wasCounted) { wasCounted = false; post({ sid: sid(), bye: true }); } return; }
   const now = Date.now();
   if (path === lastPath && now - lastAt < 3000) return;   // never more than one beat per few seconds for the same page

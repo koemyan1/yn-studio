@@ -2,6 +2,11 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: admin can use a customer's account
+- Admin, **Customers**: new **Use account** button on each customer card. It signs the browser in as that customer so the admin can see and use the shop exactly as they do (orders, wallet, profile). A bar across the top shows whose account it is, and **Back to admin** returns to the Customers page.
+- Safe by design: only customers can be opened (never another admin), the customer is never signed out of their own devices, the visit is not counted as a live visitor, and every use is written to the security event log. No SQL.
+- Full note: [`docs/changelog/CHANGELOG-ADMIN-USE-CUSTOMER-ACCOUNT.md`](docs/changelog/CHANGELOG-ADMIN-USE-CUSTOMER-ACCOUNT.md).
+
 ## Unreleased: admin can change the cover name frame
 - Admin, Wedding editor, **Cover** tab: new **Names picture** field (the gold frame on the invitation's front cover). Upload a picture (a PNG with a see-through background looks best), paste a link, **Remove** it to show the plain text names instead, or press **Use the default** to go back to the built-in frame. The preview next to it updates at once (press **Cover** above the preview to see it); it is saved with the invitation like every other field.
 - The text names field is now labelled as the fallback used only when there is no picture.
@@ -659,6 +664,7 @@ New server endpoints (`/api/aba/*`) + a **Pay now with ABA PayWay** button in ch
 
 | Note | Summary |
 |---|---|
+| [Admin can use a customer's account](docs/changelog/CHANGELOG-ADMIN-USE-CUSTOMER-ACCOUNT.md) | New Use account button on Admin > Customers, with a Back to admin bar. No SQL; needs the server's service key. |
 | [Admin panel animations](docs/changelog/CHANGELOG-ADMIN-MOTION.md) | Motion for the whole admin side. Customer storefront is untouched (everything is scoped to .admin). |
 | [Admin theme editor – edit right on the preview](docs/changelog/CHANGELOG-ADMIN-ONSCREEN-EDITOR.md) | Applies to Admin → Themes → Edit and Admin → Secret Code (same editor). |
 | [Admin animated scenes (payment-success style)](docs/changelog/CHANGELOG-ADMIN-SCENES.md) | Illustrated, looping scenes for the admin side – same style as the "Payment received" animations. |
