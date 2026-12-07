@@ -7,7 +7,7 @@ import { cleanPhone } from '../shared/serviceMath.js';
 import { calcFee } from './deliveryFee';
 import { computeCdQuote } from '../shared/cdMath.js';
 import type { CdCover, CdProduct, CdSelection, CdSettings, CdTier } from '../shared/cdMath.js';
-import { ServiceOrderCard, fetchMyOrders, loc, useOrderLive } from './ServiceOrder';
+import { loc, svcNo, useOrderLive, waiting } from './ServiceOrder';
 import type { Api, MyOrder, PayProps } from './ServiceOrder';
 import { CdPaidScreen, CdPayOrder, PayMethodPicker, payServiceWithWallet, resolveMethod, useWalletUsd, walletCovers } from './CdPay';
 import type { PayMethod, WalletPaid } from './CdPay';
@@ -779,21 +779,70 @@ type Chrome = {
   api?: Api; bakongOn?: boolean | null; PayModal?: React.ComponentType<PayProps>;
 };
 
+
+/* ============================================ "Your CD orders" ============================================ */
+
+type CdOrder = MyOrder & { quantity: number; choices: any[] };
+async function fetchCdOrders(): Promise<CdOrder[]> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return [];
+  const r = await supabase.from('service_orders')
+    .select('id,service_key,status,payment_status,fulfilment,total,created_at,result_paths,price_label,cancel_reason,refund_status,quantity,choices')
+    .eq('user_id', u.user.id).eq('service_key', 'cd').order('created_at', { ascending: false }).limit(20);
+  if (r.error) return [];
+  return ((r.data as any[]) || []).map(o => ({ ...o, total: Number(o.total), result_paths: o.result_paths || [], quantity: Number(o.quantity) || 1, choices: Array.isArray(o.choices) ? o.choices : [] }));
+}
+const CD_STEPS = ['paid', 'in_progress', 'ready', 'done'] as const;
+function cdStepLabel(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
+  if (s === 'paid') return tr('Paid', 'បានបង់');
+  if (s === 'in_progress') return tr('Making it', 'កំពុងធ្វើ');
+  if (s === 'done') return tr('Done', 'រួចរាល់');
+  return f === 'pickup' ? tr('Ready to pick up', 'រួចរាល់សម្រាប់មកយក') : tr('On its way', 'កំពុងដឹក');
+}
+function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) {
+  const image: string | undefined = o.choices.map(x => x?.image_url).find(u => typeof u === 'string' && u.startsWith('https://'));
+  const printed = /picture/i.test(o.price_label || '');
+  const at = CD_STEPS.indexOf(o.status as any);
+  const cancelled = o.status === 'cancelled';
+  const unpaid = o.status === 'awaiting_payment';
+  const wait = waiting(o);
+  const making = !cancelled && !unpaid && o.status !== 'done';
+  return (
+    <li className={'cdOrder' + (cancelled ? ' off' : '')}>
+      <div className="cdOrderArt"><AlbumArt size="sm" spin={making} image={image} discPrint={printed} label={o.price_label} /></div>
+      <div className="cdOrderBody">
+        <b className="cdOrderTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
+        <small>{svcNo(o.id)} · {new Date(o.created_at).toLocaleDateString()}</small>
+        <div className="cdOrderRow">
+          <span className="cdOrderQty">{o.quantity} × CD</span>
+          <span className="cdOrderTotal">{money(o.total)}</span>
+        </div>
+        {unpaid && <span className={'svcStatus ' + (wait ? 's-new' : 's-declined')}>{wait ? tr('Waiting for payment', 'រង់ចាំការទូទាត់') : tr('Expired', 'ផុតកំណត់')}</span>}
+        {cancelled && <span className="svcStatus s-declined">{tr('Cancelled', 'បានលុបចោល')}</span>}
+      </div>
+      {making || o.status === 'done' ? (
+        <ol className="ssTrack cdOrderTrack" aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
+          {CD_STEPS.map((s, i) => <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}><i>{i <= at && <Check />}</i><span>{cdStepLabel(s, o.fulfilment)}</span></li>)}
+        </ol>
+      ) : null}
+      {wait && <button type="button" className="cdOrderPay" onClick={() => onPay(o.id)}>{tr('Pay now', 'បង់ឥឡូវនេះ')} · {money(o.total)}</button>}
+      {cancelled && o.cancel_reason && <p className="ssHint cdOrderNote">{o.cancel_reason}{o.refund_status === 'refunded' ? ' · ' + tr('Refunded', 'បានសងប្រាក់វិញ') : ''}</p>}
+    </li>
+  );
+}
+
 export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   useLang();
   const data = useCdData();
-  const [tab, setTab] = useState<'ready' | 'custom'>('custom');
   const [sheet, setSheet] = useState<Mode | null>(null);
-  const [orders, setOrders] = useState<MyOrder[]>([]);
+  const [orders, setOrders] = useState<CdOrder[]>([]);
   const [payOrder, setPayOrder] = useState<{ id: string; total: number } | null>(null);
-  const loadOrders = useCallback(() => { fetchMyOrders().then(o => setOrders(o.filter(x => x.service_key === 'cd'))).catch(() => {}); }, []);
+  const loadOrders = useCallback(() => { fetchCdOrders().then(setOrders).catch(() => {}); }, []);
   useEffect(() => { loadOrders(); }, [loadOrders]);
   useOrderLive(loadOrders);
 
   const showReady = !!data && data.settings.shop_enabled && data.products.length > 0;
   const showCustom = !!data && data.settings.custom_enabled && data.tiers.length > 0;
-  // open on a tab that actually exists
-  useEffect(() => { if (data && !showCustom && showReady) setTab('ready'); }, [data, showCustom, showReady]);
   // KHQR or the wallet: ordering is possible while at least the page knows whether KHQR is on (the sheet then offers what works)
   const canPay = !!(api && PayModal && bakongOn !== null && bakongOn !== undefined);
   const on = !!data && data.settings.enabled && (showReady || showCustom);
@@ -820,32 +869,23 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
         {on && bakongOn === false && <p className="saNote cdNote">{tr('KHQR is not available right now. You can still pay from your wallet.', 'KHQR មិនទាន់អាចប្រើបានទេ។ អ្នកនៅតែអាចបង់ពីកាបូបរបស់អ្នកបាន។')}</p>}
         {on && note && <p className="saNote cdNote">{note}</p>}
 
-        {on && showReady && showCustom && (
-          <div className="cdTabs" role="tablist" aria-label={tr('CD options', 'ជម្រើសស៊ីឌី')}>
-            <button role="tab" aria-selected={tab === 'custom'} className={tab === 'custom' ? 'on' : ''} onClick={() => setTab('custom')}>{tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')}</button>
-            <button role="tab" aria-selected={tab === 'ready'} className={tab === 'ready' ? 'on' : ''} onClick={() => setTab('ready')}>{tr('Ready-made CDs', 'ស៊ីឌីដែលមានស្រាប់')}</button>
-          </div>
-        )}
-
-        {on && showCustom && tab === 'custom' && data && (
-          <section className="cdBuild">
-            <h2>{tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')}</h2>
-            <ul className="cdSteps">
-              <li><b>1</b>{tr('Choose how many songs', 'ជ្រើសចំនួនបទចម្រៀង')}</li>
-              <li><b>2</b>{tr('Write your songs', 'សរសេរបទចម្រៀងរបស់អ្នក')}</li>
-              <li><b>3</b>{tr('Plain disc or a picture', 'ឌីសធម្មតា ឬមានរូបភាព')}</li>
-            </ul>
-            <p className="ssHint">{tr('From', 'ចាប់ពី')} {money(fromPrice(data))} {tr('per CD', 'ក្នុងមួយស៊ីឌី')}</p>
-            <button type="button" className="svcAsk" disabled={!canPay} onClick={() => setSheet({ kind: 'custom' })}>{tr('Start my album', 'ចាប់ផ្តើមអាល់ប៊ុមរបស់ខ្ញុំ')}</button>
-          </section>
-        )}
-
-        {on && showReady && (tab === 'ready' || !showCustom) && data && (
+        {on && data && (
           <ul className="cdGrid">
-            {data.products.map(p => (
+            {showCustom && (
+              <li>
+                <button type="button" className="cdProduct cdMake" disabled={!canPay} onClick={() => setSheet({ kind: 'custom' })} aria-label={tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')}>
+                  <span className="cdMakeArt">
+                    <AlbumArt size="sm" spin label={tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')} />
+                    <span className="cdPlus" aria-hidden="true"><Plus /></span>
+                  </span>
+                  <small>{tr('From', 'ចាប់ពី')} {money(fromPrice(data))}</small>
+                </button>
+              </li>
+            )}
+            {showReady && data.products.map(p => (
               <li key={p.id}>
                 <button type="button" className="cdProduct" disabled={!canPay} onClick={() => setSheet({ kind: 'ready', product: p })}>
-                  <AlbumArt size="sm" image={p.image_url || undefined} label={loc(p.title_en, p.title_km)} />
+                  <AlbumArt size="sm" spin image={p.image_url || undefined} label={loc(p.title_en, p.title_km)} />
                   <b>{loc(p.title_en, p.title_km)}</b>
                   {p.artist && <small>{p.artist}</small>}
                   <span className="cdPrice">{money(p.price)}</span>
@@ -857,9 +897,9 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
 
         {orders.length > 0 && (
           <section className="svcMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
-            <h2 className="svcGroup">{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
-            <ul className="ssOrders">
-              {orders.map(o => <ServiceOrderCard key={o.id} o={o} title={'CD · ' + (o.price_label || '')} onPay={() => setPayOrder({ id: o.id, total: o.total })} />)}
+            <h2 className="cdOrdersTitle"><Disc />{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
+            <ul className="cdOrders">
+              {orders.map(o => <CdOrderCard key={o.id} o={o} onPay={() => setPayOrder({ id: o.id, total: o.total })} />)}
             </ul>
           </section>
         )}

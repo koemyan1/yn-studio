@@ -2,6 +2,10 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: CD page redo
+- **Browse CDs:** every CD now shows its disc **spinning** (not only on hover). The "Make my own album" box is gone: the first tile is just the spinning CD with a **+ button**; tap it to start your own album. The tabs are gone too, everything is one grid.
+- **Your CD orders** is a new design: each order is a card with its album picture and spinning disc (while it is being made), the order number, date, copies, total, a status chip and the progress steps, plus a big **Pay now** button for orders waiting for payment. No SQL needed.
+
 ## Unreleased: album look + drag your picture
 - CDs now look like records in a shop: the **album sleeve in front with the disc half pulled out behind it**. The CD cards show it (the disc spins and slides out a little on hover), and the order sheet shows the same album big with the **disc spinning inside it** while the customer picks options. Ready-made CDs get a silver disc with the cover as its label; a custom CD with a picture gets the picture printed on the whole disc and on the sleeve.
 - **Drag and zoom the picture** (gallery picture or the customer's own): a square editor with a circle showing the disc; the album above updates live. The picture can never be dragged so far that an empty edge shows.
