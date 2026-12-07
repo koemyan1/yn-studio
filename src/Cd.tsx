@@ -921,7 +921,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
         )}
 
         {orders.length > 0 && (
-          <section className="svcMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
+          <section className="cdMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
             <h2 className="cdOrdersTitle"><Disc />{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
             <ul className="cdOrders">
               {orders.map(o => <CdOrderCard key={o.id} o={o} onPay={() => setPayOrder({ id: o.id, total: o.total })} />)}

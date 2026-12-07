@@ -2,6 +2,11 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: CD order status looks right on phone, iPad and computer
+- **Fixed:** the "Your CD orders" tickets could collapse into a squeezed side-by-side row (album, title and price crushed together, the step line turned into small boxes). Cause: the section reused the Services page class `svcMine`, whose old request-list rules (`.svcMine li { display:flex ... }`) overrode the ticket layout whenever the Services styles were loaded. The CD section now has its own class (`cdMine`) and the ticket rules cannot be overridden by list rules any more.
+- **Layout:** 1 column on phones, 2 on iPad / large phones in landscape (from 640px), 3 on computers (from 1040px), 4 on very wide screens. Cards keep their own height (no big empty gaps next to a taller card). Extra padding tweaks for small phones (320-380px) and a taller **Pay now** button on touch screens.
+- Files: `src/Cd.tsx` (one class name), `src/cd.css`. No SQL.
+
 ## Unreleased: CD page redo
 - **Browse CDs:** every CD now shows its disc **spinning** (not only on hover). The "Make my own album" box is gone: the first tile is just the spinning CD with a **+ button**; tap it to start your own album. The tabs are gone too, everything is one grid.
 - **Your CD orders** is a new design: each order is a card with its album picture and spinning disc (while it is being made), the order number, date, copies, total, a status chip and the progress steps, plus a big **Pay now** button for orders waiting for payment. No SQL needed.
