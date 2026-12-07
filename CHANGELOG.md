@@ -2,6 +2,12 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: album look + drag your picture
+- CDs now look like records in a shop: the **album sleeve in front with the disc half pulled out behind it**. The CD cards show it (the disc spins and slides out a little on hover), and the order sheet shows the same album big with the **disc spinning inside it** while the customer picks options. Ready-made CDs get a silver disc with the cover as its label; a custom CD with a picture gets the picture printed on the whole disc and on the sleeve.
+- **Drag and zoom the picture** (gallery picture or the customer's own): a square editor with a circle showing the disc; the album above updates live. The picture can never be dragged so far that an empty edge shows.
+- The admin gets exactly what the customer framed: for the customer's own picture the **square they framed is cut out and attached as the cover file** (1600 px JPEG); for gallery pictures the order shows a line "Picture position: Zoom 1.40x, moved 12% right and 5% up". The position never changes the price and the server validates it.
+- No SQL needed.
+
 ## Unreleased: coupons on CD orders
 - The CD order sheet has a **Coupon** box. All coupon types work there: percent / fixed off the CD price, and the new free-delivery / delivery-discount coupons. The summary shows the coupon line and the new total; the KHQR code and the wallet payment are for the discounted total.
 - Safe by design: the browser only sends the code. The server asks the database (`cd_apply_coupon`, callable only with the server key) which recomputes the discount from the prices frozen on the order, enforces minimum order, expiry and usage limit, and lowers the total before any QR is made. A bad coupon stops the order and nothing is left behind. A coupon that would make the order free is refused.

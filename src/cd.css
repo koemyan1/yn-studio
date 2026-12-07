@@ -122,3 +122,60 @@
   .cdStage span{display:none}
   .cdProduct,.cdThumb img,.cdThumb:has(img)::before{transition:none!important}
 }
+
+
+/* ================= the album: sleeve in front, the disc half pulled out behind it (like a record in a shop) ================= */
+.cdAlbum{position:relative;width:100%;aspect-ratio:1.49/1;--sp:7s}
+.cdSleeve{position:absolute;left:0;top:0;width:67%;aspect-ratio:1;z-index:2;overflow:hidden;border-radius:3px;
+  background:linear-gradient(135deg,#0b7f72,#12a594 55%,#7c3aed);
+  box-shadow:0 14px 26px -10px rgba(25,16,45,.55),0 2px 4px rgba(25,16,45,.25)}
+.cdSleeve img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.cdSleevePlain{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.92)}
+.cdSleevePlain svg{width:34%;height:34%}
+.cdSleeveGloss{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,rgba(255,255,255,.30),rgba(255,255,255,0) 32%),linear-gradient(90deg,rgba(0,0,0,.22),rgba(0,0,0,0) 4%)}
+.cdAlbDisc{position:absolute;top:3%;left:37%;width:63%;aspect-ratio:1;z-index:1;border-radius:50%;
+  transition:transform .5s cubic-bezier(.2,.9,.3,1);animation:cdSlide 1s cubic-bezier(.2,.9,.3,1) backwards}
+@keyframes cdSlide{from{transform:translateX(-48%)}}
+.cdD2{position:absolute;inset:0;border-radius:50%;overflow:hidden;
+  background:conic-gradient(from 20deg,#eef1f5,#b8c0cc 12%,#f8fafc 25%,#9aa4b3 38%,#eef1f5 50%,#b3bcc8 63%,#f8fafc 76%,#a0a9b7 88%,#eef1f5);
+  box-shadow:0 10px 22px -10px rgba(25,16,45,.6),inset 0 0 0 2px rgba(255,255,255,.55);
+  animation:cdTurn var(--sp) linear infinite;animation-play-state:paused}
+.cdD2.pic{background:#dfe4ea}
+.cdD2.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.cdD2.pic::after{content:"";position:absolute;inset:0;border-radius:50%;mix-blend-mode:soft-light;opacity:.3;
+  background:conic-gradient(from 0deg,#ff5fa2,#ffd45f,#6dffb0,#5fd3ff,#9a7bff,#ff5fa2)}
+.cdD2Label{position:absolute;inset:0;margin:auto;width:42%;aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.6)}
+.cdD2Label img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cdD2Hole{position:absolute;inset:0;margin:auto;width:17%;aspect-ratio:1;border-radius:50%;background:var(--card,#fff);box-shadow:0 0 0 4px rgba(255,255,255,.6),inset 0 2px 4px rgba(25,16,45,.35)}
+.cdD2Shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.45),transparent 36%,transparent 64%,rgba(255,255,255,.25))}
+.cdAlbum.spin .cdD2,.cdProduct:hover:not(:disabled) .cdD2,.cdProduct:focus-visible .cdD2{animation-play-state:running}
+.cdProduct:hover:not(:disabled) .cdAlbDisc,.cdProduct:focus-visible .cdAlbDisc{transform:translateX(7%)}
+.cdAlbum.lg{--sp:5s}
+.cdAlbum.sm .cdSleeve{box-shadow:0 8px 14px -8px rgba(25,16,45,.55)}
+.cdAlbum.sm .cdAlbDisc{animation:none}
+
+/* hero: the album in the middle, spinning disc, text under it */
+.cdHero{flex-direction:column;text-align:center;padding:18px 14px 14px}
+.cdHero .cdAlbum{width:min(100%,340px)}
+.cdHeroText{justify-items:center}
+
+/* drag + zoom editor */
+.cdFrame{display:grid;gap:8px;margin-top:12px}
+.cdFrameBox{position:relative;width:min(100%,280px);aspect-ratio:1;margin:0 auto;overflow:hidden;border-radius:14px;background:#d9dee5;cursor:grab;touch-action:none;user-select:none;box-shadow:inset 0 0 0 1px rgba(25,16,45,.15)}
+.cdFrameBox:active{cursor:grabbing}
+.cdFrameBox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%;pointer-events:none;-webkit-user-drag:none}
+.cdFrameGuide{position:absolute;inset:0;margin:auto;width:92%;aspect-ratio:1;border-radius:50%;border:2px dashed rgba(255,255,255,.95);box-shadow:0 0 0 999px rgba(20,12,36,.42);pointer-events:none}
+.cdFrameGuide::after{content:"";position:absolute;inset:0;margin:auto;width:17%;aspect-ratio:1;border-radius:50%;background:rgba(20,12,36,.55);border:2px solid rgba(255,255,255,.9)}
+.cdFrameHint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:3px 10px;border-radius:99px;background:rgba(20,12,36,.65);color:#fff;font-size:12px;font-weight:700;pointer-events:none}
+.cdFrameBar{display:flex;align-items:center;gap:8px;max-width:340px;margin:0 auto;width:100%}
+.cdFrameBar input[type=range]{flex:1;min-width:0;accent-color:#0b7f72}
+.cdFrameBar button:not(.ssLinkBtn){display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--svc-line,#e0e6e4);background:var(--card,#fff);color:inherit;cursor:pointer}
+.cdFrameBar button svg{width:16px;height:16px}
+.cdFrameBar button:disabled{opacity:.4;cursor:default}
+.cdFrame .ssHint{text-align:center}
+
+@media(prefers-reduced-motion:reduce){
+  .cdAlbDisc{animation:none!important;transition:none!important}
+  .cdD2{animation:none!important}
+}

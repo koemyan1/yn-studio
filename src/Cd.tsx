@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Disc, ImagePlus, Minus, Music, Plus, TicketPercent, Trash2, Truck, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr, useLang } from './lang';
@@ -230,6 +230,111 @@ function DiscArt({ image, label, spin }: { image?: string; label?: string; spin?
   );
 }
 
+
+/* ============================================ the album: a sleeve with the disc sliding out of it ============================================ */
+
+/** Where the picture sits: x / y = how far it was dragged (as a fraction of the picture box), z = zoom (1 = the picture just fills the box). */
+type Frame = { x: number; y: number; z: number };
+const FRAME0: Frame = { x: 0, y: 0, z: 1 };
+const frameCss = (f?: Frame): React.CSSProperties | undefined => f ? { transform: `translate(${f.x * 100}%, ${f.y * 100}%) scale(${f.z})` } : undefined;
+const isMoved = (f: Frame) => f.x !== 0 || f.y !== 0 || f.z !== 1;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+/** The picture may never be dragged so far that an empty edge shows inside the frame. `a` = picture width / height. */
+function clampFrame(f: Frame, a: number): Frame {
+  const cw = a >= 1 ? a : 1, ch = a >= 1 ? 1 : 1 / a;
+  const mx = Math.max(0, (cw * f.z - 1) / 2), my = Math.max(0, (ch * f.z - 1) / 2);
+  return { z: f.z, x: Math.min(mx, Math.max(-mx, f.x)), y: Math.min(my, Math.max(-my, f.y)) };
+}
+function useImageAspect(src?: string) {
+  const [a, setA] = useState(1);
+  useEffect(() => {
+    setA(1);
+    if (!src) return;
+    let live = true;
+    const i = new Image();
+    i.onload = () => { if (live && i.naturalWidth && i.naturalHeight) setA(i.naturalWidth / i.naturalHeight); };
+    i.src = src;
+    return () => { live = false; };
+  }, [src]);
+  return a;
+}
+/** Cuts the square the customer framed out of their picture (the file the admin prints from). */
+async function cropSquare(src: string, f: Frame): Promise<Blob> {
+  const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('image')); i.src = src; });
+  const OUT = 1600, a = img.naturalWidth / img.naturalHeight;
+  const cw = a >= 1 ? a : 1, ch = a >= 1 ? 1 : 1 / a;
+  const dw = cw * f.z * OUT, dh = ch * f.z * OUT;
+  const cv = document.createElement('canvas'); cv.width = OUT; cv.height = OUT;
+  const g = cv.getContext('2d');
+  if (!g) throw new Error('canvas');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, OUT, OUT);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, (0.5 + f.x) * OUT - dw / 2, (0.5 + f.y) * OUT - dh / 2, dw, dh);
+  return new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('blob'))), 'image/jpeg', 0.92));
+}
+
+/**
+ * The CD the way it sits in a shop: the album sleeve in front, the disc half pulled out behind it.
+ * `discPrint` = the picture is printed on the whole disc (custom CD); otherwise the disc is silver with a small label.
+ */
+function AlbumArt({ image, discPrint, frame, spin, size = 'md', label }: { image?: string; discPrint?: boolean; frame?: Frame; spin?: boolean; size?: 'sm' | 'md' | 'lg'; label?: string }) {
+  return (
+    <div className={'cdAlbum ' + size + (spin ? ' spin' : '')} role="img" aria-label={label || tr('CD', 'ស៊ីឌី')}>
+      <div className="cdAlbDisc" aria-hidden="true">
+        <div className={'cdD2' + (image && discPrint ? ' pic' : '')}>
+          {image && discPrint && <img src={image} alt="" draggable={false} style={frameCss(frame)} />}
+          {image && !discPrint && <span className="cdD2Label"><img src={image} alt="" draggable={false} /></span>}
+        </div>
+        <i className="cdD2Hole" />
+        <b className="cdD2Shine" />
+      </div>
+      <div className="cdSleeve" aria-hidden="true">
+        {image ? <img src={image} alt="" draggable={false} style={frameCss(frame)} /> : <span className="cdSleevePlain"><Disc /></span>}
+        <b className="cdSleeveGloss" />
+      </div>
+    </div>
+  );
+}
+
+/** Drag the picture, zoom it: the album above updates live. The circle shows what lands on the disc. */
+function FrameEditor({ src, aspect, frame, onChange }: { src: string; aspect: number; frame: Frame; onChange: (f: Frame) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const set = (f: Frame) => onChange(clampFrame(f, aspect));
+  return (
+    <div className="cdFrame">
+      <span className="ssLabel">{tr('Drag your picture to place it', 'អូសរូបភាពរបស់អ្នកដើម្បីរៀបចំ')}</span>
+      <div ref={box} className="cdFrameBox" tabIndex={0} role="group" aria-label={tr('Move the picture with your finger or the arrow keys', 'រំកិលរូបភាពដោយម្រាមដៃ ឬគ្រាប់ចុចព្រួញ')}
+        onPointerDown={e => { drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } }}
+        onPointerMove={e => {
+          const d = drag.current, el = box.current;
+          if (!d || d.id !== e.pointerId || !el) return;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          set({ ...frame, x: frame.x + (e.clientX - d.x) / r.width, y: frame.y + (e.clientY - d.y) / r.height });
+          drag.current = { id: d.id, x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+        onKeyDown={e => {
+          const s = 0.02;
+          const d = e.key === 'ArrowLeft' ? [-s, 0] : e.key === 'ArrowRight' ? [s, 0] : e.key === 'ArrowUp' ? [0, -s] : e.key === 'ArrowDown' ? [0, s] : null;
+          if (d) { e.preventDefault(); set({ ...frame, x: frame.x + d[0], y: frame.y + d[1] }); }
+        }}>
+        <img src={src} alt="" draggable={false} style={frameCss(frame)} />
+        <span className="cdFrameGuide" aria-hidden="true" />
+        <span className="cdFrameHint" aria-hidden="true">{tr('Drag', 'អូស')}</span>
+      </div>
+      <div className="cdFrameBar">
+        <button type="button" aria-label={tr('Zoom out', 'បង្រួម')} onClick={() => set({ ...frame, z: Math.max(1, round3(frame.z - 0.1)) })} disabled={frame.z <= 1}><Minus /></button>
+        <input type="range" min={1} max={3} step={0.01} value={frame.z} aria-label={tr('Zoom', 'ពង្រីក')} onChange={e => set({ ...frame, z: Number(e.target.value) })} />
+        <button type="button" aria-label={tr('Zoom in', 'ពង្រីក')} onClick={() => set({ ...frame, z: Math.min(3, round3(frame.z + 0.1)) })} disabled={frame.z >= 3}><Plus /></button>
+        <button type="button" className="ssLinkBtn" onClick={() => onChange(FRAME0)} disabled={!isMoved(frame)}>{tr('Reset', 'កំណត់ឡើងវិញ')}</button>
+      </div>
+      <small className="ssHint">{tr('The circle is the disc. The album cover shows the same picture.', 'រង្វង់គឺឌីស។ គម្របអាល់ប៊ុមបង្ហាញរូបភាពដូចគ្នា។')}</small>
+    </div>
+  );
+}
+
 /* ============================================ the order sheet ============================================ */
 
 type Mode = { kind: 'custom' } | { kind: 'ready'; product: CdProduct };
@@ -246,6 +351,8 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
   const [coverMode, setCoverMode] = useState<'plain' | 'gallery' | 'upload'>('plain');
   const [coverId, setCoverId] = useState(covers[0]?.id || '');
   const [own, setOwn] = useState<(Picked & { preview: string }) | null>(null);
+  const [frame, setFrame] = useState<Frame>(FRAME0);
+  const cropped = useRef<{ key: string; path: string } | null>(null);
   const [albumTitle, setAlbumTitle] = useState('');
   const [songs, setSongs] = useState('');
   const [files, setFiles] = useState<Picked[]>([]);
@@ -308,13 +415,15 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
       const path = await uploadPrivate(uid, file);
       if (own) supabase.storage.from('service-private').remove([own.path]).catch(() => {});
       setOwn({ path, name: file.name, preview: URL.createObjectURL(file) });
+      setFrame(FRAME0);
     } catch {
       setErr(tr('Could not upload the picture. Please try again.', 'មិនអាចផ្ទុកឡើងរូបភាពបានទេ។ សូមព្យាយាមម្ដងទៀត។'));
     } finally { setUpBusy(false); }
   }
   function dropOwn() {
-    if (own) supabase.storage.from('service-private').remove([own.path]).catch(() => {});
-    setOwn(null);
+    if (own) supabase.storage.from('service-private').remove([own.path, ...(cropped.current ? [cropped.current.path] : [])]).catch(() => {});
+    cropped.current = null;
+    setOwn(null); setFrame(FRAME0);
   }
   async function addFiles(list: FileList | null) {
     if (!list?.length) return;
@@ -367,11 +476,37 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
     if (needPicture) { setErr(tr('Upload the picture you want on the disc.', 'សូមផ្ទុកឡើងរូបភាពដែលអ្នកចង់បានលើឌីស។')); return; }
     if (f.ful === 'delivery' && (!f.pin || !f.deliv)) { setErr(tr('Confirm your delivery details first.', 'សូមបញ្ជាក់ព័ត៌មានដឹកជញ្ជូនរបស់អ្នកជាមុនសិន។')); return; }
     if (!full.ok) { setErr(full.error); return; }
+    let coverFile = own?.path;
+    if (custom && coverMode === 'upload' && own) {
+      // the admin prints from exactly what the customer framed: cut the square out of their picture and upload that
+      setBusy(true);
+      try {
+        const key = `${own.path}|${frame.x}|${frame.y}|${frame.z}`;
+        let cp = cropped.current;
+        if (!cp || cp.key !== key) {
+          const { data: u } = await supabase.auth.getUser();
+          const uid = u.user?.id;
+          if (!uid) throw new Error('auth');
+          const blob = await cropSquare(own.preview, frame);
+          const path = await uploadPrivate(uid, new File([blob], 'cover-framed.jpg', { type: 'image/jpeg' }));
+          if (cp) supabase.storage.from('service-private').remove([cp.path]).catch(() => {});
+          cp = { key, path };
+          cropped.current = cp;
+        }
+        coverFile = cp.path;
+      } catch {
+        setBusy(false);
+        setErr(tr('Could not prepare your picture. Please try again.', 'មិនអាចរៀបចំរូបភាពរបស់អ្នកបានទេ។ សូមព្យាយាមម្ដងទៀត។'));
+        return;
+      }
+      setBusy(false);
+    }
+    const fr = isMoved(frame) ? { x: round3(frame.x), y: round3(frame.y), z: round3(frame.z) } : undefined;
     const body = {
       kind: mode.kind, copies: copiesN, note: note.trim(),
       ...(product ? { product_id: product.id } : {
-        tier_id: tierId, cover: coverMode === 'gallery' ? { mode: 'gallery', cover_id: coverId } : { mode: coverMode },
-        album_title: albumTitle.trim(), songs: songs.trim(), cover_file: coverMode === 'upload' ? own?.path : undefined, files: files.map(x => x.path),
+        tier_id: tierId, cover: coverMode === 'gallery' ? { mode: 'gallery', cover_id: coverId, frame: fr } : coverMode === 'upload' ? { mode: 'upload', frame: fr } : { mode: coverMode },
+        album_title: albumTitle.trim(), songs: songs.trim(), cover_file: coverMode === 'upload' ? coverFile : undefined, files: files.map(x => x.path),
       }),
       fulfilment: f.ful,
       coupon: coupon?.code || undefined,
@@ -409,6 +544,8 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
   const coverPreview = product ? product.image_url
     : coverMode === 'gallery' ? covers.find(c => c.id === coverId)?.image_url
     : coverMode === 'upload' ? own?.preview : undefined;
+  const aspect = useImageAspect(custom && coverMode !== 'plain' ? coverPreview : undefined);
+  useEffect(() => { setFrame(f => { const n = clampFrame(f, aspect); return n.x === f.x && n.y === f.y ? f : n; }); }, [aspect]);
   const picturePrice = settings.picture_cover_price;
   const coverHint = (m: 'plain' | 'gallery' | 'upload') => {
     const p = m === 'plain' ? settings.plain_cover_price : m === 'upload' ? settings.upload_cover_price : picturePrice;
@@ -440,7 +577,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
 
         {/* preview of the disc (custom) or the CD (ready-made) */}
         <div className="cdHero">
-          <DiscArt key={coverPreview || 'plain'} spin image={coverPreview} label={custom ? tr('Your disc', 'ឌីសរបស់អ្នក') : loc(product!.title_en, product!.title_km)} />
+          <AlbumArt key={(coverPreview || 'plain') + (custom ? coverMode : '')} spin size="lg" image={coverPreview} discPrint={custom && coverMode !== 'plain'} frame={custom ? frame : undefined} label={custom ? tr('Your album', 'អាល់ប៊ុមរបស់អ្នក') : loc(product!.title_en, product!.title_km)} />
           <div className="cdHeroText">
             {custom ? <b>{albumTitle.trim() || tr('Your album', 'អាល់ប៊ុមរបស់អ្នក')}</b> : <b>{loc(product!.title_en, product!.title_km)}</b>}
             {product?.artist && <span>{product.artist}</span>}
@@ -502,7 +639,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
             <div className="ssGroup" role="radiogroup" aria-label={tr('Disc cover', 'គម្រប់ឌីស')}>
               <span className="ssLabel">{tr('What goes on the disc?', 'តើចង់បានអ្វីលើឌីស?')}</span>
               <div className="ssChips">
-                <button type="button" role="radio" aria-checked={coverMode === 'plain'} className={'ssChip' + (coverMode === 'plain' ? ' on' : '')} onClick={() => { setCoverMode('plain'); setErr(''); }}>
+                <button type="button" role="radio" aria-checked={coverMode === 'plain'} className={'ssChip' + (coverMode === 'plain' ? ' on' : '')} onClick={() => { setCoverMode('plain'); setFrame(FRAME0); setErr(''); }}>
                   <span>{tr('Plain disc', 'ឌីសធម្មតា')}</span><small>{tr('No picture', 'គ្មានរូបភាព')} · {coverHint('plain')}</small>
                 </button>
                 {covers.length > 0 && (
@@ -518,7 +655,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
               {coverMode === 'gallery' && (
                 <div className="cdCovers" role="radiogroup" aria-label={tr('Cover pictures', 'រូបភាពគម្រប')}>
                   {covers.map(c => (
-                    <button type="button" key={c.id} role="radio" aria-checked={coverId === c.id} className={'cdCover' + (coverId === c.id ? ' on' : '')} onClick={() => { setCoverId(c.id); setErr(''); }}>
+                    <button type="button" key={c.id} role="radio" aria-checked={coverId === c.id} className={'cdCover' + (coverId === c.id ? ' on' : '')} onClick={() => { setCoverId(c.id); setFrame(FRAME0); setErr(''); }}>
                       <img src={c.image_url} alt="" loading="lazy" />
                       <span>{loc(c.name_en, c.name_km)}</span>
                       {c.extra_price > 0 && <small>+{money(c.extra_price)}</small>}
@@ -541,6 +678,8 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
                   </label>
                 )
               )}
+
+              {coverMode !== 'plain' && coverPreview && <FrameEditor src={coverPreview} aspect={aspect} frame={frame} onChange={setFrame} />}
             </div>
           </>
         )}
@@ -706,7 +845,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
             {data.products.map(p => (
               <li key={p.id}>
                 <button type="button" className="cdProduct" disabled={!canPay} onClick={() => setSheet({ kind: 'ready', product: p })}>
-                  <span className="cdThumb">{p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <Disc />}</span>
+                  <AlbumArt size="sm" image={p.image_url || undefined} label={loc(p.title_en, p.title_km)} />
                   <b>{loc(p.title_en, p.title_km)}</b>
                   {p.artist && <small>{p.artist}</small>}
                   <span className="cdPrice">{money(p.price)}</span>

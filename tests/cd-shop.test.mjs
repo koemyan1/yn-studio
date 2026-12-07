@@ -290,7 +290,7 @@ test('errors never leak database text', async () => {
 
 test('parseCdBody never reads price-like fields', () => {
   const p = parseCdBody({ kind: 'custom', tier_id: T16, cover: { mode: 'plain', price: 0 }, total: 1, price: 1, unit_price: 1, status: 'paid', songs: 'abc' }, U1, { forOrder: true });
-  assert.deepEqual(Object.keys(p).sort(), ['address', 'album', 'coupon', 'coverFile', 'files', 'fulfilment', 'kind', 'note', 'phone', 'point', 'selection']);
+  assert.deepEqual(Object.keys(p).sort(), ['address', 'album', 'coupon', 'coverFile', 'files', 'frame', 'fulfilment', 'kind', 'note', 'phone', 'point', 'selection']);
   assert.deepEqual(Object.keys(p.selection).sort(), ['copies', 'cover', 'kind', 'product_id', 'tier_id']);
   assert.deepEqual(p.selection.cover, { mode: 'plain' });
 });
@@ -427,4 +427,33 @@ test('coupon: SQL is server-only, adds the discount column and keeps total = sub
   const cd = fs.readFileSync(path.join(root, 'src/Cd.tsx'), 'utf8');
   assert.match(cd, /rpc\('validate_coupon'/); assert.match(cd, /coupon: coupon\?\.code/);
   assert.doesNotMatch(cd, /coupon_discount|discount_amount/, 'the browser never sends a discount amount');
+});
+
+/* ------------------------------------------------------------ picture position (drag + zoom) */
+test('picture position: validated, shown to the admin as text, and never changes the price', async () => {
+  const { call, db } = makeShop();
+  const fr = { x: 0.12, y: -0.05, z: 1.4 };
+  const r = await call('/api/cd/order', form({ cover: { mode: 'gallery', cover_id: C1, frame: fr } }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.amount, 3.75);                                         // same price as without a position
+  const t = db.posted.choices.find(c => c.group_id === 'frame');
+  assert.match(t.text, /Zoom 1\.40x, moved 12% right and 5% up/); assert.equal(t.amount, 0);
+  // the picture that was not moved adds no line
+  await call('/api/cd/order', form({ cover: { mode: 'gallery', cover_id: C1, frame: { x: 0, y: 0, z: 1 } } }));
+  assert.equal(db.posted.choices.some(c => c.group_id === 'frame'), false);
+  // nonsense is refused
+  for (const bad of [{ x: 0, y: 0, z: 0.5 }, { x: 0, y: 0, z: 9 }, { x: 99, y: 0, z: 1 }, { x: 'a', y: 0, z: 1 }, { x: NaN, y: 0, z: 1 }, 'big', [1, 2, 3]]) {
+    assert.equal((await call('/api/cd/order', form({ cover: { mode: 'gallery', cover_id: C1, frame: bad } }))).status, 400, JSON.stringify(bad));
+  }
+  // a plain disc has no picture to position: the field is ignored
+  const plainR = await call('/api/cd/order', form({ cover: { mode: 'plain', frame: fr } }));
+  assert.equal(plainR.status, 200); assert.equal(db.posted.choices.some(c => c.group_id === 'frame'), false);
+});
+test('album preview: sleeve + disc sliding out, drag/zoom editor, framed picture is what gets uploaded', () => {
+  const cd = fs.readFileSync(path.join(root, 'src/Cd.tsx'), 'utf8'), css = fs.readFileSync(path.join(root, 'src/cd.css'), 'utf8');
+  assert.match(cd, /function AlbumArt\(/); assert.match(cd, /function FrameEditor\(/); assert.match(cd, /function clampFrame\(/);
+  assert.match(cd, /<AlbumArt size="sm"/, 'the CD cards show the album');
+  assert.match(cd, /<AlbumArt key=\{/, 'the order sheet shows the album with the disc spinning');
+  assert.match(cd, /cropSquare\(own\.preview, frame\)/); assert.match(cd, /cover_file: coverMode === 'upload' \? coverFile/);
+  assert.match(css, /\.cdAlbDisc\{[^}]*left:37%/); assert.match(css, /\.cdAlbum\.spin \.cdD2/);
 });

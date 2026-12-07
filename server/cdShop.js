@@ -25,19 +25,26 @@ export function parseCdBody(b, userId, { forOrder }) {
   if (kind === 'custom' && !isUuid(b.tier_id)) return { error: 'Please choose how many songs.' };
   if (b.copies !== undefined && !Number.isInteger(b.copies)) return { error: 'Copies must be a whole number.' };
   if (b.fulfilment !== undefined && typeof b.fulfilment !== 'string') return { error: 'Please choose pick up or delivery.' };
-  let cover;
+  let cover, frame = null;
   if (kind === 'custom') {
     const c = plain(b.cover) ? b.cover : {};
     if (!COVER_MODES.includes(c.mode)) return { error: 'Please choose a plain disc or a picture.' };
     if (c.mode === 'gallery' && !isUuid(c.cover_id)) return { error: 'Please choose a cover picture.' };
     cover = c.mode === 'gallery' ? { mode: 'gallery', cover_id: c.cover_id } : { mode: c.mode };
+    // where the customer dragged / zoomed the picture (shown to the admin; it never changes the price)
+    if (c.mode !== 'plain' && c.frame !== undefined && c.frame !== null) {
+      const f = plain(c.frame) ? c.frame : {};
+      const ok = [f.x, f.y, f.z].every(n => typeof n === 'number' && Number.isFinite(n)) && f.z >= 1 && f.z <= 4 && Math.abs(f.x) <= 4 && Math.abs(f.y) <= 4;
+      if (!ok) return { error: 'The picture position is not valid.' };
+      frame = { x: Math.round(f.x * 1000) / 1000, y: Math.round(f.y * 1000) / 1000, z: Math.round(f.z * 1000) / 1000 };
+    }
   }
   const d = plain(b.delivery) ? b.delivery : null;
   const point = d && validCoord(d.lat, d.lng) ? { lat: d.lat, lng: d.lng } : null;
   const out = {
     kind, fulfilment: b.fulfilment, point,
     selection: { kind, product_id: kind === 'ready' ? b.product_id : undefined, tier_id: kind === 'custom' ? b.tier_id : undefined, cover, copies: b.copies },
-    phone: '', address: '', note: '', album: { title: '', songs: '' }, files: [], coverFile: '', coupon: '',
+    phone: '', address: '', note: '', album: { title: '', songs: '' }, files: [], coverFile: '', coupon: '', frame: frame && (frame.x !== 0 || frame.y !== 0 || frame.z !== 1) ? frame : null,
   };
   if (!forOrder) return out;
 
@@ -136,6 +143,11 @@ export function createCdShop(deps) {
       const choices = [...q.choices];
       if (p.kind === 'custom') {
         if (p.album.title) choices.push({ group_id: 'album', group_en: 'Album name', group_km: 'ឈ្មោះអាល់ប៊ុម', type: 'text', text: p.album.title, amount: 0 });
+        if (p.frame) {
+          const f = p.frame, pc = v => Math.round(Math.abs(v) * 100);
+          choices.push({ group_id: 'frame', group_en: 'Picture position', group_km: 'ទីតាំងរូបភាព', type: 'text', amount: 0,
+            text: `Zoom ${f.z.toFixed(2)}x, moved ${pc(f.x)}% ${f.x >= 0 ? 'right' : 'left'} and ${pc(f.y)}% ${f.y >= 0 ? 'down' : 'up'}` + (p.coverFile ? ' (the attached cover file is already cropped like this)' : '') });
+        }
         if (p.album.songs) choices.push({ group_id: 'songs-list', group_en: 'Songs wanted', group_km: 'បទចម្រៀងដែលចង់បាន', type: 'text', text: p.album.songs, amount: 0 });
       }
       let row = (await sb('service_orders', {
