@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Disc, ImagePlus, Minus, Music, Plus, TicketPercent, Trash2, Truck, X } from 'lucide-react';
+import { Check, CreditCard, Disc, ImagePlus, Minus, Music, PackageCheck, Plus, Store, TicketPercent, Trash2, Truck, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr, useLang } from './lang';
 import { MAX_FILES, MAX_MB, FILE_ACCEPT, fileProblem, uploadPrivate } from './serviceFiles';
@@ -799,10 +799,23 @@ function cdStepLabel(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
   if (s === 'done') return tr('Done', 'រួចរាល់');
   return f === 'pickup' ? tr('Ready to pick up', 'រួចរាល់សម្រាប់មកយក') : tr('On its way', 'កំពុងដឹក');
 }
+/** The one sentence above the tracker: what is happening to the CD right now. */
+function cdStepHint(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
+  if (s === 'paid') return tr('Payment received. We will start soon.', 'បានទទួលការបង់ប្រាក់។ យើងនឹងចាប់ផ្ដើមឆាប់ៗ។');
+  if (s === 'in_progress') return tr('Your CD is being made.', 'កំពុងធ្វើស៊ីឌីរបស់អ្នក។');
+  if (s === 'done') return tr('All done. Enjoy the music!', 'រួចរាល់ហើយ។ រីករាយជាមួយតន្ត្រី!');
+  return f === 'pickup' ? tr('Ready. Come and pick it up!', 'រួចរាល់ហើយ។ សូមមកយក!') : tr('On its way to you.', 'កំពុងដឹកទៅជូនអ្នក។');
+}
+function cdStepIcon(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
+  if (s === 'paid') return <CreditCard />;
+  if (s === 'in_progress') return <Disc />;
+  if (s === 'done') return <PackageCheck />;
+  return f === 'pickup' ? <Store /> : <Truck />;
+}
 function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) {
   const image: string | undefined = o.choices.map(x => x?.image_url).find(u => typeof u === 'string' && u.startsWith('https://'));
   const printed = /picture/i.test(o.price_label || '');
-  const at = CD_STEPS.indexOf(o.status as any);
+  const at = Math.max(0, CD_STEPS.indexOf(o.status as any));
   const cancelled = o.status === 'cancelled';
   const unpaid = o.status === 'awaiting_payment';
   const wait = waiting(o);
@@ -821,9 +834,17 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
         {cancelled && <span className="svcStatus s-declined">{tr('Cancelled', 'បានលុបចោល')}</span>}
       </div>
       {making || o.status === 'done' ? (
-        <ol className="ssTrack cdOrderTrack" aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
-          {CD_STEPS.map((s, i) => <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}><i>{i <= at && <Check />}</i><span>{cdStepLabel(s, o.fulfilment)}</span></li>)}
-        </ol>
+        <div className={'cdTrack' + (o.status === 'done' ? ' isDone' : '')}>
+          <p className="cdTrackNow"><i aria-hidden="true" />{cdStepHint(CD_STEPS[at], o.fulfilment)}</p>
+          <ol className="cdTrackSteps" style={{ ['--p' as any]: at / (CD_STEPS.length - 1) }} aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
+            {CD_STEPS.map((s, i) => (
+              <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+                <i aria-hidden="true">{i < at ? <Check /> : cdStepIcon(s, o.fulfilment)}</i>
+                <span>{cdStepLabel(s, o.fulfilment)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : null}
       {wait && <button type="button" className="cdOrderPay" onClick={() => onPay(o.id)}>{tr('Pay now', 'បង់ឥឡូវនេះ')} · {money(o.total)}</button>}
       {cancelled && o.cancel_reason && <p className="ssHint cdOrderNote">{o.cancel_reason}{o.refund_status === 'refunded' ? ' · ' + tr('Refunded', 'បានសងប្រាក់វិញ') : ''}</p>}
