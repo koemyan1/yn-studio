@@ -24,7 +24,8 @@ export const mapsLink = (cfg: any, at?: { lat: number; lng: number } | null) =>
   (cfg?.store_map_url && /^https?:\/\//i.test(cfg.store_map_url) ? cfg.store_map_url : at ? `https://www.google.com/maps/search/?api=1&query=${at.lat},${at.lng}` : '');
 
 export type Cat = { service: { key: string; kind: 'physical' | 'digital'; name_en: string; name_km: string; desc_en: string; desc_km: string }; prices: SvcPrice[]; groups: SvcGroup[] };
-export type PayProps = { svc: { orderId: string; first?: any }; onClose: () => void; onPaid: () => void };
+/** scene "cd" = show the CD celebration (disc + confetti) when this order is paid; image = the picture on the customer's disc (optional). */
+export type PayProps = { svc: { orderId: string; first?: any; scene?: 'cd'; image?: string }; onClose: () => void; onPaid: () => void };
 export type Api = (path: string, body?: any) => Promise<any>;
 
 const num = (v: any) => Number(v);

@@ -8,6 +8,8 @@ import { computeCdQuote } from '../shared/cdMath.js';
 import type { CdCover, CdProduct, CdSelection, CdSettings, CdTier } from '../shared/cdMath.js';
 import { ServiceOrderCard, fetchMyOrders, loc, mapsLink, useOrderLive } from './ServiceOrder';
 import type { Api, MyOrder, PayProps } from './ServiceOrder';
+import { CdPaidScreen, CdPayOrder, PayMethodPicker, payServiceWithWallet, resolveMethod, useWalletUsd, walletCovers } from './CdPay';
+import type { PayMethod, WalletPaid } from './CdPay';
 import './serviceShop.css';
 import './cd.css';
 
@@ -17,11 +19,11 @@ import './cd.css';
    - "Make my own album": pick how many songs, plain disc or a picture (gallery or your own), write the songs, copies.
    Every price comes from the admin's tables. The total you see is a PREVIEW computed with the same shared maths the
    server uses (shared/cdMath.js); the server recomputes everything and ignores any price sent from here.
-   A CD order is an ordinary service order: it is paid with Bakong KHQR and followed in "Your CD orders".
+   A CD order is an ordinary service order: it is paid with Bakong KHQR or from the customer's wallet (src/CdPay.tsx) and
+   followed in "Your CD orders". After either payment the customer sees the same celebration (PaymentScene "cd").
    --------------------------------------------------------------------------------------------- */
 
 const MapPanel = lazy(() => import('./mapCheckout').then(m => ({ default: m.MapDeliveryPanel })));
-const PinMapL = lazy(() => import('./mapCheckout').then(m => ({ default: m.PinMap })));
 
 const money = (n: number) => '$' + Number(n || 0).toFixed(2);
 const num = (v: any) => Number(v);
@@ -116,12 +118,12 @@ function FulfilmentSection({ f, setErr }: { f: Fulfil; setErr: (s: string) => vo
         <button type="button" role="radio" aria-checked={ful === 'delivery'} className={'ssBig' + (ful === 'delivery' ? ' on' : '')} onClick={() => { setFul('delivery'); setErr(''); }}><Truck /><b>{tr('Delivery', 'ដឹកជញ្ជូន')}</b></button>
       </div>
 
+      {/* pick up: the store name and address only (no map); delivery below keeps its pin map */}
       {ful === 'pickup' && (
         <div className="ssStore">
           <b>{cfg?.store_name || tr('Our store', 'ហាងរបស់យើង')}</b>
           {cfg?.store_address && <p>{cfg.store_address}</p>}
-          {store && <Suspense fallback={<div className="ssMap" style={{ height: 180 }} />}><PinMapL at={store} emoji="🏪" /></Suspense>}
-          {mapsLink(cfg, store) && <a className="ssLinkBtn" href={mapsLink(cfg, store)} target="_blank" rel="noreferrer"><ExternalLink />{tr('Open in Maps', 'បើកក្នុងផែនទី')}</a>}
+          {mapsLink(cfg, store) &&<a className="ssLinkBtn" href={mapsLink(cfg, store)} target="_blank" rel="noreferrer"><ExternalLink />{tr('Open in Maps', 'បើកក្នុងផែនទី')}</a>}
         </div>
       )}
 
@@ -160,8 +162,8 @@ function DiscArt({ image, label, spin }: { image?: string; label?: string; spin?
 type Mode = { kind: 'custom' } | { kind: 'ready'; product: CdProduct };
 type Picked = { path: string; name: string };
 
-export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
-  data: CdData; mode: Mode; api: Api; PayModal: React.ComponentType<PayProps>; onClose: () => void; onChanged: () => void;
+export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChanged }: {
+  data: CdData; mode: Mode; api: Api; PayModal: React.ComponentType<PayProps>; bakongOn?: boolean | null; onClose: () => void; onChanged: () => void;
 }) {
   useLang();
   const { settings, tiers, covers } = data;
@@ -181,15 +183,19 @@ export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [order, setOrder] = useState<{ id: string; sig: string } | null>(null);
-  const [paying, setPaying] = useState<{ orderId: string; first?: any } | null>(null);
+  const [paying, setPaying] = useState<{ orderId: string; first?: any; scene?: 'cd'; image?: string } | null>(null);
+  const [wantMethod, setWantMethod] = useState<PayMethod>('khqr');
+  const [bal, refreshBal] = useWalletUsd();
+  const [walletPaid, setWalletPaid] = useState<(WalletPaid & { total: number; image?: string }) | null>(null);
+  const locked = !!paying || !!walletPaid;                     // a payment popup is open: the sheet behind it must not close
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !paying) onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !locked) onClose(); };
     window.addEventListener('keydown', esc);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
-  }, [onClose, paying]);
+  }, [onClose, locked]);
   useEffect(() => () => { if (own?.preview) URL.revokeObjectURL(own.preview); }, [own?.preview]);
 
   const copiesN = copies === '' ? 1 : copies;
@@ -206,6 +212,8 @@ export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
   const needSongs = custom && songs.trim().length < 3 && files.length === 0;
   const needPicture = custom && coverMode === 'upload' && !own;
   const ready = sub.ok && !needSongs && !needPicture && (f.ful === 'pickup' || (!!f.pin && !!f.deliv && full.ok));
+  const totalNow = full.ok ? full.quote.total : sub.ok ? sub.quote.total : 0;
+  const pay = resolveMethod(wantMethod, { khqrOff: bakongOn === false, walletOk: walletCovers(bal, totalNow) });
 
   /* ---------- files ---------- */
   async function pickOwn(list: FileList | null) {
@@ -275,17 +283,30 @@ export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
       fulfilment: f.ful,
       delivery: f.ful === 'delivery' && f.pin && f.deliv ? { lat: f.pin.lat, lng: f.pin.lng, phone: f.deliv.phone, address: f.deliv.address } : undefined,
     };
+    if (!pay.can) { setErr(pay.method === 'wallet' ? tr('Your wallet balance is not enough. Top up your wallet or pay with KHQR.', 'សមតុល្យកាបូបរបស់អ្នកមិនគ្រប់គ្រាន់ទេ។ សូមបញ្ចូលទឹកប្រាក់ ឬបង់តាម KHQR។') : tr('KHQR is not available right now.', 'KHQR មិនទាន់អាចប្រើបានទេ។')); return; }
+    // The form (not the payment method) is what identifies an order: change your mind between KHQR and wallet and the same order is paid.
     const sig = JSON.stringify(body);
-    if (order && order.sig === sig) { setPaying({ orderId: order.id }); return; }   // same form: pay the order we already made
+    const image = coverPreview || undefined;
     setBusy(true);
     try {
-      const j = await api('/api/cd/order', body);
-      if (j?.paid) { onChanged(); onClose(); return; }
-      setOrder({ id: j.order_id, sig });
-      setPaying({ orderId: j.order_id, first: j });
+      let orderId = order && order.sig === sig ? order.id : '';
+      let first: any;
+      if (!orderId) {
+        const j = await api('/api/cd/order', pay.method === 'wallet' ? { ...body, pay: 'wallet' } : body);
+        if (j?.paid) { onChanged(); onClose(); return; }
+        orderId = j.order_id; first = j;
+        setOrder({ id: orderId, sig });
+      }
+      if (pay.method === 'wallet') {
+        const r = await payServiceWithWallet(orderId);
+        setWalletPaid({ ...r, total: totalNow, image });
+        onChanged();
+      } else {
+        setPaying({ orderId, first: first?.image ? first : undefined, scene: 'cd', image });   // an order made earlier gets a fresh QR in the popup
+      }
     } catch (e: any) {
       setErr(e?.message || tr('Could not start the payment. Please try again.', 'មិនអាចចាប់ផ្តើមការទូទាត់បានទេ។ សូមព្យាយាមម្ដងទៀត។'));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); refreshBal(); }
   }
 
   /* ---------- pieces ---------- */
@@ -314,7 +335,7 @@ export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
   );
 
   return (
-    <div className="svcScrim" role="presentation" onClick={() => { if (!paying) onClose(); }}>
+    <div className="svcScrim" role="presentation" onClick={() => { if (!locked) onClose(); }}>
       <div className="svcSheet ssSheet cdSheet" role="dialog" aria-modal="true" aria-label={custom ? tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ') : loc(product!.title_en, product!.title_km)}
         style={{ ['--svc' as any]: INK, ['--svc-fg' as any]: '#fff' }} onClick={e => e.stopPropagation()}>
         <button type="button" className="svcClose" onClick={onClose} aria-label={tr('Close', 'បិទ')}><X /></button>
@@ -455,23 +476,29 @@ export function CdSheet({ data, mode, api, PayModal, onClose, onChanged }: {
           ) : <p className="ssHint">{sub.ok ? '' : sub.error}</p>}
         </section>
 
+        {/* how to pay: KHQR or the wallet */}
+        <PayMethodPicker method={pay.method} onChange={setWantMethod} total={totalNow} balance={bal} bakongOn={bakongOn} />
+
         {err && <p className="svcErr" role="alert">{err}</p>}
-        <button type="button" className="svcPrimary" disabled={busy || upBusy || !ready} onClick={submit}>
-          {busy ? tr('Preparing…', 'កំពុងរៀបចំ…') : `${tr('Pay now', 'បង់ឥឡូវនេះ')}${ready ? ' · ' + money(fq ? fq.total : q ? q.total : 0) : ''}`}
+        <button type="button" className="svcPrimary" disabled={busy || upBusy || !ready || !pay.can} onClick={submit}>
+          {busy ? tr('Preparing…', 'កំពុងរៀបចំ…')
+            : !ready ? tr('Pay now', 'បង់ឥឡូវនេះ')
+            : `${pay.method === 'wallet' ? tr('Pay with wallet', 'បង់ពីកាបូប') : tr('Pay with KHQR', 'បង់តាម KHQR')} · ${money(totalNow)}`}
         </button>
       </div>
       {paying && <PayModal svc={paying} onClose={() => { setPaying(null); onChanged(); }} onPaid={() => { setPaying(null); onChanged(); onClose(); }} />}
+      {walletPaid && <CdPaidScreen total={walletPaid.total} orderNumber={walletPaid.orderNumber} balance={walletPaid.balance} image={walletPaid.image} onDone={() => { setWalletPaid(null); onChanged(); onClose(); }} />}
     </div>
   );
 }
 
 /** The "make my own album" sheet opened straight from the Services page (like the other services). Loads the CD tables itself. */
-export function CdOrderSheet({ api, PayModal, onClose, onChanged }: { api: Api; PayModal: React.ComponentType<PayProps>; onClose: () => void; onChanged: () => void }) {
+export function CdOrderSheet({ api, PayModal, bakongOn, onClose, onChanged }: { api: Api; PayModal: React.ComponentType<PayProps>; bakongOn?: boolean | null; onClose: () => void; onChanged: () => void }) {
   const data = useCdData();
   const unavailable = data !== undefined && (!data || !data.settings.enabled || !data.settings.custom_enabled || data.tiers.length === 0);
   useEffect(() => { if (unavailable) onClose(); }, [unavailable, onClose]);
   if (!data || unavailable) return null;
-  return <CdSheet data={data} mode={{ kind: 'custom' }} api={api} PayModal={PayModal} onClose={onClose} onChanged={onChanged} />;
+  return <CdSheet data={data} mode={{ kind: 'custom' }} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={onClose} onChanged={onChanged} />;
 }
 
 /* ============================================ the page ============================================ */
@@ -487,7 +514,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   const [tab, setTab] = useState<'ready' | 'custom'>('custom');
   const [sheet, setSheet] = useState<Mode | null>(null);
   const [orders, setOrders] = useState<MyOrder[]>([]);
-  const [payOrder, setPayOrder] = useState<string | null>(null);
+  const [payOrder, setPayOrder] = useState<{ id: string; total: number } | null>(null);
   const loadOrders = useCallback(() => { fetchMyOrders().then(o => setOrders(o.filter(x => x.service_key === 'cd'))).catch(() => {}); }, []);
   useEffect(() => { loadOrders(); }, [loadOrders]);
   useOrderLive(loadOrders);
@@ -496,7 +523,8 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   const showCustom = !!data && data.settings.custom_enabled && data.tiers.length > 0;
   // open on a tab that actually exists
   useEffect(() => { if (data && !showCustom && showReady) setTab('ready'); }, [data, showCustom, showReady]);
-  const canPay = !!(api && PayModal && bakongOn === true);
+  // KHQR or the wallet: ordering is possible while at least the page knows whether KHQR is on (the sheet then offers what works)
+  const canPay = !!(api && PayModal && bakongOn !== null && bakongOn !== undefined);
   const on = !!data && data.settings.enabled && (showReady || showCustom);
   const note = data ? loc(data.settings.note_en, data.settings.note_km) : '';
 
@@ -518,7 +546,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
 
         {data === undefined && <p className="wgNote">{tr('Loading…', 'កំពុងផ្ទុក…')}</p>}
         {data !== undefined && !on && <p className="svcOk cdOff" role="status">{tr('The CD service is not available right now. Please check again soon.', 'សេវាស៊ីឌីមិនទាន់អាចប្រើបានទេ។ សូមត្រឡប់មកមើលម្ដងទៀតឆាប់ៗ។')}</p>}
-        {on && bakongOn === false && <p className="svcErr" role="alert">{tr('Payments are not available right now, so CDs cannot be ordered yet.', 'ការទូទាត់មិនទាន់អាចប្រើបានទេ ដូច្នេះមិនទាន់អាចបញ្ជាទិញស៊ីឌីបានទេ។')}</p>}
+        {on && bakongOn === false && <p className="saNote cdNote">{tr('KHQR is not available right now. You can still pay from your wallet.', 'KHQR មិនទាន់អាចប្រើបានទេ។ អ្នកនៅតែអាចបង់ពីកាបូបរបស់អ្នកបាន។')}</p>}
         {on && note && <p className="saNote cdNote">{note}</p>}
 
         {on && showReady && showCustom && (
@@ -560,13 +588,13 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
           <section className="svcMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
             <h2 className="svcGroup">{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
             <ul className="ssOrders">
-              {orders.map(o => <ServiceOrderCard key={o.id} o={o} title={'CD · ' + (o.price_label || '')} onPay={setPayOrder} />)}
+              {orders.map(o => <ServiceOrderCard key={o.id} o={o} title={'CD · ' + (o.price_label || '')} onPay={() => setPayOrder({ id: o.id, total: o.total })} />)}
             </ul>
           </section>
         )}
       </main>
-      {sheet && data && api && PayModal && <CdSheet data={data} mode={sheet} api={api} PayModal={PayModal} onClose={() => setSheet(null)} onChanged={loadOrders} />}
-      {payOrder && PayModal && <PayModal svc={{ orderId: payOrder }} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
+      {sheet && data && api && PayModal && <CdSheet data={data} mode={sheet} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={() => setSheet(null)} onChanged={loadOrders} />}
+      {payOrder && PayModal && <CdPayOrder orderId={payOrder.id} total={payOrder.total} PayModal={PayModal} bakongOn={bakongOn} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
       <Nav />
     </>
   );

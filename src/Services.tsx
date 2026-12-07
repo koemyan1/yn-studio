@@ -180,6 +180,7 @@ function useCdEnabled(): { on: boolean; custom: boolean } {
   return st;
 }
 const CdOrderSheetL = lazy(() => import('./Cd').then(m => ({ default: m.CdOrderSheet })));
+const CdPayOrderL = lazy(() => import('./CdPay').then(m => ({ default: m.CdPayOrder })));
 
 export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   useLang();
@@ -192,6 +193,7 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
   const [shop, setShop] = useState<Service | null>(null);
   const [orders, setOrders] = useState<MyOrder[]>([]);
   const [payOrder, setPayOrder] = useState<string | null>(null);
+  const [cdPay, setCdPay] = useState<{ id: string; total: number } | null>(null);   // a CD order: pay with KHQR or the wallet
   const shopOn = (k: string) => !!(api && PayModal && bakongOn === true && catalog?.[k] && catalog[k].prices.length > 0);
   const loadOrders = useCallback(() => { fetchMyOrders().then(setOrders).catch(() => {}); }, []);
   useEffect(() => { loadOrders(); }, [loadOrders]);
@@ -306,7 +308,7 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
               <div className="svcBody">
                 <h3>{tr('CD', 'ស៊ីឌី')}</h3>
                 <ul className="svcTags">{(isKm() ? ['អាល់ប៊ុមផ្ទាល់ខ្លួន', 'ជ្រើសចំនួនបទ', 'ជ្រើសគម្រប'] : ['Your own album', 'Choose songs', 'Pick the cover']).map(t => <li key={t}>{t}</li>)}</ul>
-                <button type="button" className="svcAsk" disabled={!cd.on || !(api && PayModal && bakongOn === true)} onClick={() => (cd.custom ? setCdSheet(true) : nav('/services/cd'))}>{cd.on ? tr('Order now', 'បញ្ជាទិញឥឡូវនេះ') : tr('Coming soon', 'ឆាប់ៗនេះ')}</button>
+                <button type="button" className="svcAsk" disabled={!cd.on || !(api && PayModal && bakongOn !== null && bakongOn !== undefined)} onClick={() => (cd.custom ? setCdSheet(true) : nav('/services/cd'))}>{cd.on ? tr('Order now', 'បញ្ជាទិញឥឡូវនេះ') : tr('Coming soon', 'ឆាប់ៗនេះ')}</button>
                 {cd.on && <button type="button" className="svcLink" onClick={() => nav('/services/cd')}>{tr('Browse ready-made CDs', 'មើលស៊ីឌីដែលមានស្រាប់')}</button>}
               </div>
             </article>
@@ -327,7 +329,7 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
                   const s = ALL.find(x => x.k === o.service_key);
                   const c = catalog?.[o.service_key]?.service;
                   const title = o.service_key === 'cd' ? 'CD · ' + (o.price_label || '') : (isKm() && c?.name_km) || c?.name_en || (s ? tr(s.en, s.km) : o.service_key);
-                  return <ServiceOrderCard key={o.id} o={o} title={title} onPay={setPayOrder} />;
+                  return <ServiceOrderCard key={o.id} o={o} title={title} onPay={o.service_key === 'cd' ? () => setCdPay({ id: o.id, total: o.total }) : setPayOrder} />;
                 })}
               </ul>
             )}
@@ -347,7 +349,8 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
       {shop && api && PayModal && catalog?.[shop.k] && (
         <ServiceOrderSheet svc={shop} cat={catalog[shop.k]} api={api} PayModal={PayModal} onClose={() => setShop(null)} onChanged={loadOrders} />
       )}
-      {cdSheet && api && PayModal && <Suspense fallback={null}><CdOrderSheetL api={api} PayModal={PayModal} onClose={() => setCdSheet(false)} onChanged={loadOrders} /></Suspense>}
+      {cdSheet && api && PayModal && <Suspense fallback={null}><CdOrderSheetL api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={() => setCdSheet(false)} onChanged={loadOrders} /></Suspense>}
+      {cdPay && PayModal && <Suspense fallback={null}><CdPayOrderL orderId={cdPay.id} total={cdPay.total} PayModal={PayModal} bakongOn={bakongOn} onClose={() => { setCdPay(null); loadOrders(); }} onPaid={() => { setCdPay(null); loadOrders(); }} /></Suspense>}
       {payOrder && PayModal && <PayModal svc={{ orderId: payOrder }} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
       <Nav />
     </>

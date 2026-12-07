@@ -2,12 +2,13 @@
 
 Customers open **Services -> CD service** (`/services/cd`). They can buy a **ready-made CD** you added, or **make their own album**:
 pick how many songs, write the songs (or attach a list), choose a **plain disc** or a **picture** (from your gallery, or their own upload),
-set the number of copies, choose pick-up or delivery, and pay with Bakong KHQR.
+set the number of copies, choose pick-up or delivery, and pay with **Bakong KHQR or their wallet**.
 
 ## 1. Install (once)
 1. Make sure `supabase-service-shop.sql` (and `supabase-bakong.sql`) were already run.
 2. Run `supabase/sql/supabase-cd-service.sql` in Supabase -> SQL Editor. Safe to run again.
-3. Deploy the new code (the server reads the CD tables with the service key; nothing new to add to your environment variables).
+3. To let customers pay from their wallet, run `supabase/sql/supabase-service-wallet-payment.sql` once in Supabase -> SQL Editor (after `supabase-service-shop.sql` and `supabase-wallet-order-payment.sql`). Safe to run again. Without it, the **Wallet** choice shows an error and KHQR keeps working.
+4. Deploy the new code (the server reads the CD tables with the service key; nothing new to add to your environment variables).
 
 ## 2. Set it up (Admin -> CDs)
 - **Prices and switches**: blank CD and burning, plain disc, a gallery picture, the customer's own picture, most CDs per order, and the on/off switches.
@@ -21,6 +22,14 @@ Price of one custom CD = blank CD and burning + song choice + cover. Then x numb
 ## 3. Orders
 Paid CD orders appear in **Admin -> Service orders** (filter "CD"), with the song list, album name, chosen cover (picture shown) and the
 customer's own picture / list under "Customer files". Move them to Preparing -> Ready to pick up / Out for delivery -> Done like any other physical service.
+
+## Paying
+- Under the price the customer picks **KHQR** (scan with a banking app) or **Wallet** (their dollar balance). Wallet is greyed out, with a **Top up your wallet** button, when the balance is lower than the total.
+- If Bakong is switched off, KHQR is greyed out and the wallet still works.
+- Wallet payment takes exactly the price the server froze on the order (the browser never sends an amount), writes a line in the customer's wallet history, marks the order paid and tells you in the admin notifications. Paying the same order twice does nothing.
+- After either payment the customer sees a short celebration (a spinning disc, a filling ring, a flash, a tick and confetti) before the "Payment received" details. It is switched off for people who use "reduce motion" on their phone.
+- An unpaid CD order (still **Awaiting payment** under Services -> your orders) has a **Pay now** button that offers the same two choices.
+- Pick-up shows the shop name, address and an **Open in Maps** link (no embedded map). Delivery still lets the customer drop a pin.
 
 ## Notes
 - Prices are always recalculated on the server from your tables; the price the browser shows is only a preview.

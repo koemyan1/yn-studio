@@ -2,6 +2,8 @@
 //
 //   POST /api/cd/quote   -> server-calculated price for a form (nothing is saved)
 //   POST /api/cd/order   -> validates against the admin's CD tables, creates an ordinary service order (awaiting_payment) and its Bakong KHQR
+//                           (send pay: "wallet" to get the order only, no QR: the customer then pays it from their dollar wallet with the
+//                           database function pay_service_order_with_wallet, see supabase-service-wallet-payment.sql)
 //
 // There is no CD payment code of its own on purpose. A CD order is a row of service_orders (service_key "cd"), so everything after
 // this point is the shared, already tested path: /api/service/order { order_id } gives a fresh QR, /api/service/status asks Bakong,
@@ -10,7 +12,7 @@
 // The browser is never trusted for money: it sends choices (ids, numbers, text); every price is read here with the service-role key.
 import { computeCdQuote, cleanAlbumText, CD_KINDS, CD_KEY, COVER_MODES, isUuid } from '../shared/cdMath.js';
 import { cleanPhone, cleanText, validCoord } from '../shared/serviceMath.js';
-import { cleanFilePaths, MAX_FILES, OPEN_UNPAID_MAX, STALE_MS } from './serviceShop.js';
+import { cleanFilePaths, MAX_FILES, OPEN_UNPAID_MAX, STALE_MS, svcNo } from './serviceShop.js';
 
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -107,7 +109,9 @@ export function createCdShop(deps) {
 
   app.post('/api/cd/order', jsonBody, async (req, res) => {
     try {
-      const user = await gate(req, res, 'cd-order', 8, { needBakong: true }); if (!user) return;
+      // pay: "wallet" = the customer pays from their wallet, so Bakong does not have to be set up and no QR is made
+      const wallet = req.body?.pay === 'wallet';
+      const user = await gate(req, res, 'cd-order', 8, { needBakong: !wallet }); if (!user) return;
       if (shield.userLimited(user.id, 'cd-order-hour', 40, 3600000, req)) return res.status(429).json({ error: 'Too many orders. Please wait a while.' });
       const p = parseCdBody(req.body, user.id, { forOrder: true });
       if (p.error) return res.status(400).json({ error: p.error });
@@ -141,6 +145,7 @@ export function createCdShop(deps) {
         }),
       }))?.[0];
       if (!row) throw new Error('insert returned nothing');
+      if (wallet) return res.json({ order_id: row.id, order_number: svcNo(row.id), total: Number(row.total), currency: 'USD', method: 'wallet', quote: q });
       res.json({ ...(await qrFor(row)), quote: q });
     } catch (e) {
       log.error('cd order', e);

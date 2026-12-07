@@ -296,3 +296,70 @@ test('wiring: server, package.json test list and RUN-ORDER know about the CD ser
   assert.match(fs.readFileSync(path.join(root, 'package.json'), 'utf8'), /tests\/cd-shop\.test\.mjs/);
   assert.match(fs.readFileSync(path.join(root, 'supabase/sql/RUN-ORDER.md'), 'utf8'), /`supabase-cd-service\.sql`/);
 });
+
+/* ------------------------- paying a CD order from the wallet (KHQR still works) ------------------------- */
+
+test('wallet: pay "wallet" makes the order only (no QR) and works even when Bakong is not set up', async () => {
+  const { call, db } = makeShop();
+  db.bakongOn = false;
+  const r = await call('/api/cd/order', { ...form(), pay: 'wallet' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.method, 'wallet'); assert.equal(r.body.total, 3); assert.equal(r.body.currency, 'USD');
+  assert.ok(r.body.order_id && /^SV-/.test(r.body.order_number));
+  assert.equal('image' in r.body, false, 'no QR image for a wallet order');
+  assert.equal(db.orders.length, 1);
+  assert.equal(db.orders[0].status, 'awaiting_payment'); assert.equal(db.orders[0].payment_status, 'unpaid');   // the database function marks it paid, never the browser
+  // without pay: "wallet" it is still the KHQR path, which needs Bakong
+  assert.equal((await call('/api/cd/order', form())).status, 503);
+  assert.equal((await call('/api/cd/order', { ...form(), pay: 'khqr' })).status, 503);
+  assert.equal(db.orders.length, 1);
+});
+
+test('wallet: the price is still frozen by the server, and "pay" cannot be used to skip validation', async () => {
+  const { call, db } = makeShop();
+  const r = await call('/api/cd/order', { ...form({ total: 0.01, price: 0 }), pay: 'wallet' });
+  assert.equal(r.body.total, 3); assert.equal(db.posted.total, 3);
+  for (const k of ['pay', 'status', 'payment_status']) assert.equal(k in db.posted, false, k + ' is not stored on the order');
+  const bad = await call('/api/cd/order', { ...form({ tier_id: 'not-a-tier' }), pay: 'wallet' });
+  assert.equal(bad.status, 400); assert.equal(db.orders.length, 1);
+  assert.equal((await call('/api/cd/order', { ...form(), pay: 'wallet' }, null)).status, 401);   // signed in only
+});
+
+test('wallet: an order made for the wallet can still be paid with KHQR afterwards (fresh QR, paid once)', async () => {
+  const { call, db } = makeShop();
+  const o = (await call('/api/cd/order', { ...form(), pay: 'wallet' })).body.order_id;
+  const qr = await call('/api/service/order', { order_id: o });
+  assert.equal(qr.status, 200); assert.equal(qr.body.amount, 3); assert.ok(qr.body.image);
+  db.paid.add(o);
+  assert.equal((await call('/api/service/status', { order_id: o })).body.paid, true);
+  assert.equal(db.orders[0].status, 'paid');
+});
+
+test('SQL: pay_service_order_with_wallet only takes the order\'s own frozen total, for its owner, once', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase/sql/supabase-service-wallet-payment.sql'), 'utf8');
+  assert.match(sql, /function public\.pay_service_order_with_wallet\(p_order_id uuid\)[\s\S]*?security definer set search_path = public/);
+  assert.doesNotMatch(sql, /p_amount|p_total/, 'the browser never sends an amount');
+  assert.match(sql, /where id = p_order_id and user_id = auth\.uid\(\) for update/);                  // own order, locked
+  assert.match(sql, /if o\.payment_status = 'paid' then return jsonb_build_object\('paid', true, 'already', true\)/);   // second call does nothing
+  assert.match(sql, /o\.status <> 'awaiting_payment' or o\.created_at < now\(\) - interval '48 hours'/);
+  assert.match(sql, /if old_b < o\.total then/);                                                       // balance check
+  assert.match(sql, /from public\.wallets where user_id = auth\.uid\(\)[\s\S]*?for update/);          // wallet locked
+  assert.match(sql, /-o\.total, old_b, new_b/);                                                        // history line takes exactly the total
+  // the guard trigger refuses status -> paid unless payment_status is already paid, so payment is recorded first
+  const i1 = sql.indexOf("set payment_status = 'paid'"), i2 = sql.indexOf("set status = 'paid'");
+  assert.ok(i1 > 0 && i2 > i1, 'payment recorded before the status moves on');
+  assert.match(sql, /revoke all on function public\.pay_service_order_with_wallet\(uuid\) from public, anon;\s*grant execute on function public\.pay_service_order_with_wallet\(uuid\) to authenticated;/);
+  assert.match(fs.readFileSync(path.join(root, 'supabase/sql/RUN-ORDER.md'), 'utf8'), /`supabase-service-wallet-payment\.sql`/);
+});
+
+test('page: pick up shows no map, KHQR and wallet are both offered, one celebration for both', () => {
+  const cd = fs.readFileSync(path.join(root, 'src/Cd.tsx'), 'utf8');
+  assert.doesNotMatch(cd, /PinMapL|<PinMap\b/, 'the pick-up map is gone');
+  assert.match(cd, /MapPanel/, 'delivery keeps its pin map');
+  assert.match(cd, /PayMethodPicker/); assert.match(cd, /payServiceWithWallet/); assert.match(cd, /CdPaidScreen/);
+  assert.match(cd, /scene: 'cd'/, 'the KHQR popup is told to show the CD scene');
+  const pay = fs.readFileSync(path.join(root, 'src/CdPay.tsx'), 'utf8');
+  assert.match(pay, /rpc\('pay_service_order_with_wallet', \{ p_order_id: orderId \}\)/, 'only the order id is sent');
+  assert.match(fs.readFileSync(path.join(root, 'src/PaymentScenes.tsx'), 'utf8'), /kind === 'cd'/);
+  assert.match(fs.readFileSync(path.join(root, 'src/main.tsx'), 'utf8'), /svc\.scene==='cd'\?'cd':'order'/);
+});

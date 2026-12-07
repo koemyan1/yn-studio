@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { tr } from './lang';
 
 /* ---------------------------------------------------------------------------------------------
@@ -8,10 +9,12 @@ import { tr } from './lang';
    - debt       : coins drop into a jar, then the old amount on a DEBT paper is scratched out and the new amount shows.
    - debtClear  : a paper that says DEBT shakes and is ripped in two, then a big tick.
    - cv         : a CV sheet slides in, its photo pops, the text lines write themselves, then a PAID tick stamps it.
+   - cd         : a shiny disc (the customer's own cover, when there is one) drops in and spins up, a ring fills around it,
+                  then a flash, sparks, a tick, floating music notes and confetti over the whole screen.
    All motion lives in paymentScenes.css (switched off by prefers-reduced-motion).
    --------------------------------------------------------------------------------------------- */
 
-export type SceneKind = 'order' | 'wallet' | 'debt' | 'debtClear' | 'cv';
+export type SceneKind = 'order' | 'wallet' | 'debt' | 'debtClear' | 'cv' | 'cd';
 
 const css = (o: Record<string, string | number>) => o as React.CSSProperties;
 
@@ -227,7 +230,82 @@ function CvScene() {
   );
 }
 
-export default function PaymentScene({ kind, amountText, oldText, newText }: { kind: SceneKind; amountText: string; frac?: number; oldText?: string; newText?: string }) {
+/* ---------- 6. CD paid: the disc drops in and spins up, a ring fills around it, flash + sparks + tick, notes and confetti ---------- */
+const SPARKS = Array.from({ length: 14 }, (_, i) => {
+  const a = (i / 14) * Math.PI * 2 + (i % 2 ? 0.12 : 0), r = 74 + (i % 3) * 16;
+  return { dx: Math.round(Math.cos(a) * r), dy: Math.round(Math.sin(a) * r * 0.82), c: ['#12a594', '#e5007d', '#facc15', '#7c3aed', '#38bdf8'][i % 5] };
+});
+const NOTES = [
+  { g: '♪', x: '24%', s: 22, c: '#0b7f72', d: 2.5 }, { g: '♫', x: '70%', s: 26, c: '#e5007d', d: 3.1 },
+  { g: '♬', x: '44%', s: 20, c: '#7c3aed', d: 3.7 }, { g: '♪', x: '58%', s: 24, c: '#f59e0b', d: 4.3 },
+];
+
+/** Only an address a browser can show as a picture; the characters that could break out of url("...") are removed. */
+const safeImage = (u?: string) => (u && /^(https?:|blob:|data:image\/)/i.test(u) ? u.replace(/["\\\n\r]/g, '') : '');
+
+function CdScene({ image }: { image?: string }) {
+  const pic = safeImage(image);
+  return (
+    <div className="pdCd" aria-hidden="true">
+      <div className="pdCdLayer"><i className="pdCdGlow" /></div>
+      <div className="pdCdLayer"><i className="pdCdPulse" /><i className="pdCdPulse p2" /></div>
+      <div className="pdCdLayer">
+        <div className="pdCdDrop">
+          <div className="pdCdSpin">
+            <div className={'pdCdDisc' + (pic ? ' pic' : '')} style={pic ? { backgroundImage: `url("${pic}")` } : undefined}><i /></div>
+          </div>
+          <span className="pdCdGlare" />
+        </div>
+      </div>
+      <div className="pdCdLayer">
+        <svg className="pdCdRing" viewBox="0 0 120 120">
+          <defs><linearGradient id="pdCdRg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#12a594" /><stop offset=".6" stopColor="#34d399" /><stop offset="1" stopColor="#16a34a" /></linearGradient></defs>
+          <circle className="bg" cx="60" cy="60" r="56" />
+          <circle className="fg" cx="60" cy="60" r="56" pathLength={1} stroke="url(#pdCdRg)" />
+        </svg>
+        <span className="pdCdLaser" />
+      </div>
+      <div className="pdCdLayer"><i className="pdCdFlash" /></div>
+      {SPARKS.map((s, i) => (
+        <i key={i} className="pdCdSpark" style={{ ['--dx' as any]: s.dx + 'px', ['--dy' as any]: s.dy + 'px', ['--sd' as any]: `${2.3 + i * 0.022}s`, background: s.c }} />
+      ))}
+      {NOTES.map((n, i) => (
+        <b key={i} className="pdCdNote" style={{ ['--nx' as any]: n.x, ['--ns' as any]: n.s + 'px', ['--nc' as any]: n.c, ['--nd' as any]: n.d + 's' }}>{n.g}</b>
+      ))}
+      <svg className="pdCdTick" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#16a34a" /><path d="M11 20.5l6.5 6.5L29.5 13" pathLength={1} /></svg>
+      <CdConfetti />
+    </div>
+  );
+}
+
+/* Confetti over the whole screen. The pieces are worked out once (a fixed "random" sequence), so every payment looks the same and nothing
+   has to be measured. They start when the ring completes, fall for a few seconds and fade out. */
+const CONFETTI = (() => {
+  let s = 20260607;
+  const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const colors = ['#12a594', '#0b7f72', '#e5007d', '#7c3aed', '#facc15', '#fb923c', '#38bdf8', '#34d399'];
+  return Array.from({ length: 72 }, (_, i) => ({
+    x: Math.round(r() * 1000) / 10, w: 6 + Math.round(r() * 6), h: 9 + Math.round(r() * 9), c: colors[i % colors.length],
+    d: Math.round((2.3 + r() * 1) * 100) / 100, t: Math.round((2.8 + r() * 1.8) * 100) / 100,
+    dx: Math.round((r() - 0.5) * 220), rot: Math.round((r() < 0.5 ? -1 : 1) * (360 + r() * 720)),
+    k: i % 9 === 0 ? 'note' : i % 3 === 0 ? 'dot' : 'bar',
+  }));
+})();
+
+function CdConfetti() {
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="cdConfetti" aria-hidden="true">
+      {CONFETTI.map((p, i) => (
+        <i key={i} className={'cdcf ' + p.k} style={{ ['--x' as any]: p.x + '%', ['--w' as any]: p.w + 'px', ['--h' as any]: p.h + 'px', ['--c' as any]: p.c, ['--d' as any]: p.d + 's', ['--t' as any]: p.t + 's', ['--dx' as any]: p.dx + 'px', ['--r' as any]: p.rot + 'deg' }}>{p.k === 'note' ? '♪' : ''}</i>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+export default function PaymentScene({ kind, amountText, oldText, newText, image }: { kind: SceneKind; amountText: string; frac?: number; oldText?: string; newText?: string; image?: string }) {
+  if (kind === 'cd') return <CdScene image={image} />;
   if (kind === 'order') return <OrderScene />;
   if (kind === 'wallet') return <WalletScene amountText={amountText} />;
   if (kind === 'debtClear') return <RipScene />;

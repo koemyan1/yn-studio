@@ -2,6 +2,13 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: CD service - pay with KHQR or wallet, new payment animation
+- CD order sheet: the embedded pick-up map is removed. Pick-up shows the shop name, address and **Open in Maps**; the delivery pin map stays.
+- The customer can now pay with **Bakong KHQR or their dollar wallet** (new `src/CdPay.tsx`, `src/cdPay.css`). The wallet is greyed out with a **Top up your wallet** button when the balance is too low; with Bakong off the wallet still works. **Pay now** on an unpaid CD order offers the same choice.
+- After payment (either way) a new celebration plays: a disc drops in and spins up, a ring fills around it, flash, tick, music notes and confetti, then the receipt. If the customer picked a cover picture it is shown on the disc. Respects "reduce motion" (`CdScene` in `src/PaymentScenes.tsx`, `src/paymentScenes.css`).
+- Safe by design: the server freezes the price when the order is made and the wallet function only takes that price (`supabase-service-wallet-payment.sql`, `server/cdShop.js` `pay:"wallet"`).
+- **SQL: run `supabase/sql/supabase-service-wallet-payment.sql` once** (row 47i in `RUN-ORDER.md`). Tests: `tests/cd-shop.test.mjs`.
+
 ## Unreleased: admin can use a customer's account
 - Admin, **Customers**: new **Use account** button on each customer card. It signs the browser in as that customer so the admin can see and use the shop exactly as they do (orders, wallet, profile). A bar across the top shows whose account it is, and **Back to admin** returns to the Customers page.
 - Safe by design: only customers can be opened (never another admin), the customer is never signed out of their own devices, the visit is not counted as a live visitor, and every use is written to the security event log. No SQL.

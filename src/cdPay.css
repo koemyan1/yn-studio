@@ -1,0 +1,28 @@
+/* CD service: choosing how to pay (KHQR or wallet), and the "Pay now" popup for an unpaid CD order.
+   The celebration after paying lives in paymentScenes.css (scene "cd"). */
+.cdPayOpts{display:grid;gap:10px}
+.cdPayOpt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;text-align:left;border-radius:16px;border:1.5px solid var(--svc-line,#e9e2f4);background:var(--card,#fff);color:var(--ink,#241b35);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.cdPayOpt:hover:not(:disabled){transform:translateY(-1px)}
+.cdPayOpt.on{border-color:var(--svc,#0b7f72);background:var(--cd-soft,#e6f6f3);box-shadow:inset 0 0 0 1px var(--svc,#0b7f72)}
+.cdPayOpt:disabled{opacity:.55;cursor:not-allowed}
+.cdPayOpt:focus-visible{outline:3px solid rgba(11,127,114,.5);outline-offset:2px}
+.cdPayBadge{display:grid;place-items:center;flex:none;width:50px;height:38px;border-radius:11px;color:#fff;font-weight:900;font-size:12px;font-style:italic;letter-spacing:.01em}
+.cdPayBadge.k{background:#e1232e}
+.cdPayBadge.w{background:linear-gradient(135deg,#0b7f72,#12a594);font-style:normal}
+.cdPayBadge svg{width:21px;height:21px}
+.cdPayText{display:grid;gap:2px;flex:1;min-width:0}
+.cdPayText b{font-size:15px}
+.cdPayText small{font-size:12.5px;font-weight:600;color:var(--muted,#776f86);overflow-wrap:anywhere}
+.cdRadio{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #b9c9c6;background:transparent;transition:border .15s}
+.cdPayOpt.on .cdRadio{border:7px solid var(--svc,#0b7f72)}
+.cdTopUp{justify-self:start;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--svc,#0b7f72);background:transparent;color:var(--svc,#0b7f72);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
+.cdPay .ssHint{margin:0}
+
+/* "Pay now" on an unpaid order */
+.cdPayCard{text-align:left}
+.cdPayCard h2{margin:6px 0 2px}
+.cdPayTotal{margin:0 0 14px;font-size:38px;font-weight:950;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--svc,#0b7f72)}
+.cdPayCard .ssGroup{display:grid;gap:8px;margin-bottom:12px}
+.cdPayCard .svcErr{margin:0 0 12px}
+.cdPayCard .cdPayGo{width:100%}
+.cdPayCard .cdPayGo:disabled{opacity:.6;cursor:not-allowed}

@@ -154,3 +154,87 @@
 .pdSvg .pdDbNew{opacity:0;transform-box:fill-box;transform-origin:center;animation:pdsDbNew .55s 3s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes pdsDbNew{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.pdSvg .pdDbCoin{display:none}.pdSvg .pdDbScratch{stroke-dashoffset:0}.pdSvg .pdDbNew{opacity:1}.pdSvg .pdDbGold{transform:translateY(46px)}}
+
+/* ---------- 6. CD paid: the disc drops in and spins up, a ring fills around it, flash + sparks + tick, notes, confetti ----------
+   Timeline (seconds): 0.05 disc drops in - 0.8 it whirls up and the ring + laser dot start - 2.3 ring complete: flash, glare sweep,
+   sparks, tick, rings, confetti - 2.5+ music notes float up. The text under the scene appears at --tx (2.7 s, set by the popup). */
+.pdCd{position:relative;width:min(264px,100%);aspect-ratio:240/170;margin:2px auto 0}
+.pdCdLayer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.pdCdLayer>*{grid-area:1/1}
+
+.pdCdGlow{width:80%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(18,165,148,.4),rgba(18,165,148,.12) 45%,transparent 68%);animation:pdsFade .8s both,pdCdBreathe 3.2s 1s ease-in-out infinite}
+@keyframes pdCdBreathe{0%,100%{transform:scale(.92)}50%{transform:scale(1.08)}}
+
+.pdCdDrop{position:relative;width:46%;aspect-ratio:1;filter:drop-shadow(0 12px 14px rgba(11,127,114,.32));
+  animation:pdCdDrop .85s .05s cubic-bezier(.2,1.25,.35,1) both,pdCdHop .6s 2.3s ease-in-out forwards}
+@keyframes pdCdDrop{0%{opacity:0;transform:translateY(-130px) scale(.55) rotate(-200deg)}30%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes pdCdHop{0%{transform:none}35%{transform:scale(1.14) rotate(-3deg)}70%{transform:scale(.97)}100%{transform:none}}
+.pdCdSpin{width:100%;height:100%;border-radius:50%;
+  animation:pdCdWhirl 1.6s .8s cubic-bezier(.2,.6,.25,1) both,pdCdIdle 9s linear 2.4s infinite}
+@keyframes pdCdWhirl{from{transform:rotate(0)}to{transform:rotate(1080deg)}}
+@keyframes pdCdIdle{from{transform:rotate(1080deg)}to{transform:rotate(1440deg)}}
+
+/* the disc: silver like a real CD (or the customer's picture) with a rainbow sheen and a hole */
+.pdCdDisc{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;
+  background:conic-gradient(from 20deg,#e9edf2,#b8c0cc 12%,#f6f8fb 25%,#9aa4b3 38%,#eef1f5 50%,#b3bcc8 63%,#f6f8fb 76%,#a0a9b7 88%,#e9edf2);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),inset 0 0 0 5px rgba(36,27,53,.07)}
+.pdCdDisc.pic{background-size:cover;background-position:center}
+.pdCdDisc::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:soft-light;opacity:.85;
+  background:conic-gradient(from 0deg,#ff5fa2,#ffd45f,#6dffb0,#5fd3ff,#9a7bff,#ff5fa2)}
+.pdCdDisc.pic::before{opacity:.34}
+.pdCdDisc i{position:absolute;inset:0;margin:auto;width:24%;aspect-ratio:1;border-radius:50%;background:var(--card,#fff);
+  box-shadow:0 0 0 5px rgba(255,255,255,.55),inset 0 2px 5px rgba(36,27,53,.3)}
+/* the glare does not turn with the disc; a bright streak sweeps over it when the ring completes */
+.pdCdGlare{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.5),transparent 38%,transparent 62%,rgba(255,255,255,.26))}
+.pdCdGlare::after{content:"";position:absolute;top:-10%;bottom:-10%;left:-50%;width:34%;transform:skewX(-20deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:pdCdSweep .9s 2.3s ease-out both}
+@keyframes pdCdSweep{from{left:-50%}to{left:130%}}
+
+/* the ring that fills clockwise from the top, with a bright dot running along its end */
+.pdCdRing{width:57%;height:auto;aspect-ratio:1;transform:rotate(-90deg);overflow:visible}   /* height:auto because style.css gives every svg 20x20 */
+.pdCdRing circle{fill:none}
+.pdCdRing .bg{stroke:rgba(18,165,148,.2);stroke-width:3.5;opacity:0;animation:pdsFade .4s .75s both}
+.pdCdRing .fg{stroke-width:4.5;stroke-dasharray:1;stroke-dashoffset:1;animation:pdsDraw 1.45s .85s cubic-bezier(.45,0,.25,1) forwards;filter:drop-shadow(0 0 3px rgba(52,211,153,.85))}
+.pdCdLaser{position:relative;width:57%;aspect-ratio:1;opacity:0;animation:pdCdLaser 1.45s .85s cubic-bezier(.45,0,.25,1) both}
+.pdCdLaser::after{content:"";position:absolute;left:50%;top:3.33%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;
+  box-shadow:0 0 8px 3px rgba(52,211,153,.95),0 0 20px 7px rgba(18,165,148,.5)}
+@keyframes pdCdLaser{0%{opacity:0;transform:rotate(0)}6%{opacity:1}94%{opacity:1}100%{opacity:0;transform:rotate(360deg)}}
+
+/* the moment the ring completes */
+.pdCdFlash{width:64%;aspect-ratio:1;border-radius:50%;opacity:0;
+  background:radial-gradient(circle,#fff 0,rgba(255,255,255,.85) 18%,rgba(18,165,148,.4) 46%,transparent 70%);animation:pdCdFlash .75s 2.28s ease-out both}
+@keyframes pdCdFlash{0%{opacity:0;transform:scale(.3)}22%{opacity:1}100%{opacity:0;transform:scale(1.9)}}
+.pdCdPulse{width:57%;aspect-ratio:1;border-radius:50%;border:3px solid #12a594;opacity:0;animation:pdCdPulse 1.05s 2.3s ease-out both}
+.pdCdPulse.p2{border-color:#e5007d;animation-delay:2.5s}
+@keyframes pdCdPulse{0%{opacity:0;transform:scale(.7)}14%{opacity:.85}100%{opacity:0;transform:scale(1.9)}}
+.pdCdSpark{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;opacity:0;animation:pdCdSpark .95s var(--sd,2.3s) ease-out both}
+@keyframes pdCdSpark{0%{opacity:0;transform:translate(0,0) scale(.3)}12%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1)}}
+.pdCdTick{position:absolute;right:10%;bottom:5%;width:17%;height:auto;aspect-ratio:1;filter:drop-shadow(0 6px 9px rgba(22,163,74,.45));animation:pdsPop .55s 2.3s cubic-bezier(.2,1.6,.4,1) both}
+.pdCdTick path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:pdsDraw .35s 2.52s ease-out forwards}
+
+/* music notes drift up from the disc, again and again */
+.pdCdNote{position:absolute;left:var(--nx);top:60%;font-size:var(--ns);line-height:1;font-weight:800;color:var(--nc);opacity:0;pointer-events:none;
+  animation:pdCdNote 3.4s var(--nd) ease-in infinite}
+@keyframes pdCdNote{0%{opacity:0;transform:translate(0,0) rotate(-8deg) scale(.6)}14%{opacity:1}100%{opacity:0;transform:translate(14px,-92px) rotate(22deg) scale(1.15)}}
+
+/* confetti over the whole screen (rendered into <body> so it is never clipped by the popup) */
+.cdConfetti{position:fixed;inset:0;z-index:1200;pointer-events:none;overflow:hidden}
+.cdcf{position:absolute;top:-24px;left:var(--x);width:var(--w);height:var(--h);background:var(--c);border-radius:2px;opacity:0;will-change:transform,opacity;
+  animation:cdcfFall var(--t) var(--d) cubic-bezier(.3,.3,.6,.9) both}
+.cdcf.dot{border-radius:50%;height:var(--w)}
+.cdcf.note{background:none;width:auto;height:auto;font-size:22px;line-height:1;font-weight:800;color:var(--c)}
+@keyframes cdcfFall{
+  0%{opacity:0;transform:translate3d(0,-4vh,0) rotate3d(1,.6,.3,0deg)}
+  7%{opacity:1}
+  80%{opacity:1}
+  100%{opacity:0;transform:translate3d(var(--dx),108vh,0) rotate3d(1,.6,.3,var(--r))}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .pdCd *{animation:none!important}
+  .pdCdRing .bg{opacity:1}
+  .pdCdRing .fg,.pdCdTick path{stroke-dashoffset:0}
+  .pdCdSpark,.pdCdNote,.pdCdFlash,.pdCdPulse,.pdCdLaser,.pdCdGlare::after{display:none}
+  .cdConfetti{display:none}
+}
