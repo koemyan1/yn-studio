@@ -825,6 +825,7 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
       <div className="cdOrderArt"><AlbumArt size="sm" spin={making} image={image} discPrint={printed} label={o.price_label} /></div>
       <div className="cdOrderBody">
         <b className="cdOrderTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
+        {making || o.status === 'done' ? <span className={'cdStatusNow' + (o.status === 'done' ? ' isDone' : '')}><i aria-hidden="true" />{cdStepHint(CD_STEPS[at], o.fulfilment)}</span> : null}
         <small>{svcNo(o.id)} · {new Date(o.created_at).toLocaleDateString()}</small>
         <div className="cdOrderRow">
           <span className="cdOrderQty">{o.quantity} × CD</span>
@@ -835,7 +836,6 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
       </div>
       {making || o.status === 'done' ? (
         <div className={'cdTrack' + (o.status === 'done' ? ' isDone' : '')}>
-          <p className="cdTrackNow"><i aria-hidden="true" />{cdStepHint(CD_STEPS[at], o.fulfilment)}</p>
           <ol className="cdTrackSteps" style={{ ['--p' as any]: at / (CD_STEPS.length - 1) }} aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
             {CD_STEPS.map((s, i) => (
               <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
