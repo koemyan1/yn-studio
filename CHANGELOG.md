@@ -2,8 +2,22 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: coupons on CD orders
+- The CD order sheet has a **Coupon** box. All coupon types work there: percent / fixed off the CD price, and the new free-delivery / delivery-discount coupons. The summary shows the coupon line and the new total; the KHQR code and the wallet payment are for the discounted total.
+- Safe by design: the browser only sends the code. The server asks the database (`cd_apply_coupon`, callable only with the server key) which recomputes the discount from the prices frozen on the order, enforces minimum order, expiry and usage limit, and lowers the total before any QR is made. A bad coupon stops the order and nothing is left behind. A coupon that would make the order free is refused.
+- The admin sees the coupon next to the other answers of the order in Admin, Service orders.
+- **SQL: run `supabase/sql/supabase-cd-coupon.sql` once** (row 47k in `RUN-ORDER.md`, after 47j). Tests: `tests/cd-shop.test.mjs`.
+
+## Unreleased: coupons for delivery
+- Admin, **Coupons**, new types: **Free delivery**, **Percent off delivery fee** and **Fixed amount off delivery fee** (next to the old percent / fixed off the items). Minimum order, max discount, expiry, usage limit and sending a coupon to one customer all work as before.
+- Checkout: the delivery coupon only takes money off the delivery fee (never more than the fee) and the total updates when the customer picks or changes the delivery pin. Coupon cards and the admin list say e.g. "Free delivery" or "$1.00 off delivery".
+- Safe by design: the discount is worked out in the database from the delivery fee the server froze on the order; the browser's number is only a preview.
+- CD orders take coupons too (see the entry above).
+- **SQL: run `supabase/sql/supabase-coupon-delivery.sql` once** (row 47j in `RUN-ORDER.md`). Tests: `tests/coupon-delivery.test.mjs`.
+
 ## Unreleased: CD order is delivery only, no map
 - The CD order sheet no longer has the **Pick up** button or any map (so the white screen after tapping Delivery cannot happen). The customer types phone + address, then finds the spot with **Search** or **Use my current location**; the delivery fee is still worked out from the distance. `src/Cd.tsx` no longer loads the map library.
+- Delivery details are **saved once** (phone, address, location go to the customer's profile like the other orders) and are filled in automatically on the next CD order, with a **Change delivery details** button.
 - `CdBoundary` is back around the CD sheet: if anything ever throws it shows a small message with the reason instead of a white page.
 
 ## Unreleased: CD service - pay with KHQR or wallet, new payment animation

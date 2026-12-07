@@ -119,7 +119,22 @@ function makeShop(over = {}) {
     if (table === 'cd_covers') return COVERS.filter(c => c.enabled);
     if (table === 'cd_products') return PRODUCTS.filter(c => c.enabled);
     if (table === 'delivery_settings') return [CFG];
+    if (table === 'rpc/cd_apply_coupon') {   // stands in for the SQL function (same rules, see supabase-cd-coupon.sql)
+      const { p_order_id, p_code } = JSON.parse(init.body);
+      const fail = m => { throw new Error('Supabase 400: ' + JSON.stringify({ code: 'P0001', message: m })); };
+      const o = db.orders.find(x => x.id === p_order_id), c = (db.coupons || []).find(x => x.code === p_code);
+      if (!c) fail('Coupon code not found');
+      if (o.subtotal < (c.min_order || 0)) fail('Minimum order is ' + c.min_order);
+      const del = c.type.startsWith('delivery_');
+      if (del && !(o.delivery_fee > 0)) fail('This order has no delivery fee to discount.');
+      const baseAmt = del ? o.delivery_fee : o.subtotal;
+      let d = c.type.endsWith('percent') ? baseAmt * c.value / 100 : c.value;
+      d = Math.round(Math.min(d, baseAmt) * 100) / 100;
+      Object.assign(o, { coupon_code: c.code, coupon_discount: d, total: +(o.subtotal + o.delivery_fee - d).toFixed(2) });
+      return d;
+    }
     if (table === 'service_orders') {
+      if (method === 'DELETE') { const rows = db.orders.filter(o => match(o, f)); db.orders = db.orders.filter(o => !rows.includes(o)); return null; }
       if (method === 'POST') { const row = { id: `99999999-9999-4999-8999-${String(db.orders.length + 1).padStart(12, '0')}`, created_at: new Date(Date.now()).toISOString(), status: 'awaiting_payment', payment_status: 'unpaid', bakong_md5s: [], ...JSON.parse(init.body) }; db.posted = JSON.parse(init.body); db.orders.push(row); return [row]; }
       const rows = db.orders.filter(o => match(o, f));
       if (method === 'PATCH') { const patch = JSON.parse(init.body); rows.forEach(r => Object.assign(r, patch)); return init.headers?.Prefer?.includes('representation') ? rows : null; }
@@ -275,7 +290,7 @@ test('errors never leak database text', async () => {
 
 test('parseCdBody never reads price-like fields', () => {
   const p = parseCdBody({ kind: 'custom', tier_id: T16, cover: { mode: 'plain', price: 0 }, total: 1, price: 1, unit_price: 1, status: 'paid', songs: 'abc' }, U1, { forOrder: true });
-  assert.deepEqual(Object.keys(p).sort(), ['address', 'album', 'coverFile', 'files', 'fulfilment', 'kind', 'note', 'phone', 'point', 'selection']);
+  assert.deepEqual(Object.keys(p).sort(), ['address', 'album', 'coupon', 'coverFile', 'files', 'fulfilment', 'kind', 'note', 'phone', 'point', 'selection']);
   assert.deepEqual(Object.keys(p.selection).sort(), ['copies', 'cover', 'kind', 'product_id', 'tier_id']);
   assert.deepEqual(p.selection.cover, { mode: 'plain' });
 });
@@ -363,4 +378,53 @@ test('page: delivery only, no map and no pick-up, KHQR and wallet are both offer
   assert.match(pay, /rpc\('pay_service_order_with_wallet', \{ p_order_id: orderId \}\)/, 'only the order id is sent');
   assert.match(fs.readFileSync(path.join(root, 'src/PaymentScenes.tsx'), 'utf8'), /kind === 'cd'/);
   assert.match(fs.readFileSync(path.join(root, 'src/main.tsx'), 'utf8'), /svc\.scene==='cd'\?'cd':'order'/);
+});
+
+/* ------------------------------------------------------------ coupons */
+const COUPONS = [
+  { code: 'TEN', type: 'percent', value: 10, min_order: 0 },
+  { code: 'FREESHIP', type: 'delivery_percent', value: 100, min_order: 0 },
+  { code: 'DEL50', type: 'delivery_fixed', value: 0.5, min_order: 0 },
+  { code: 'BIG', type: 'fixed', value: 5, min_order: 50 },
+];
+const dform = (over = {}) => form({ fulfilment: 'delivery', delivery: { ...NEAR, phone: '012345678', address: 'Street 1' }, ...over });
+
+test('coupon: an items coupon lowers the total BEFORE the QR is made, the admin sees it, the browser sends no amount', async () => {
+  const { call, db } = makeShop(); db.coupons = COUPONS;
+  const r = await call('/api/cd/order', form({ copies: 2, coupon: ' ten ', total: 0.01, coupon_discount: 99 }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.discount, 0.6); assert.equal(r.body.amount, 5.4);      // 2 x $3 = $6, minus 10%
+  assert.equal(db.orders[0].total, 5.4); assert.equal(db.orders[0].coupon_code, 'TEN');
+  assert.ok(db.orders[0].choices.some(c => c.group_id === 'coupon' && /TEN/.test(c.text)));
+});
+test('coupon: free delivery and delivery discounts only touch the delivery fee', async () => {
+  const { call, db } = makeShop(); db.coupons = COUPONS;
+  const plain = await call('/api/cd/order', dform());
+  const fee = db.orders[0].delivery_fee; assert.ok(fee > 0);
+  const free = await call('/api/cd/order', dform({ coupon: 'FREESHIP' }));
+  assert.equal(free.status, 200, JSON.stringify(free.body)); assert.equal(free.body.amount, 3); assert.equal(free.body.discount, fee);
+  const part = await call('/api/cd/order', dform({ coupon: 'DEL50' }));
+  assert.equal(part.body.amount, +(3 + fee - 0.5).toFixed(2));
+  assert.equal(plain.body.amount, +(3 + fee).toFixed(2));
+});
+test('coupon: a bad coupon stops the order (nothing is left behind) and says why', async () => {
+  const { call, db } = makeShop(); db.coupons = COUPONS;
+  const unknown = await call('/api/cd/order', form({ coupon: 'NOPE' }));
+  assert.equal(unknown.status, 400); assert.equal(unknown.body.error, 'Coupon code not found'); assert.equal(db.orders.length, 0);
+  assert.equal((await call('/api/cd/order', form({ coupon: 'BIG' }))).status, 400);                   // minimum order not met
+  assert.equal((await call('/api/cd/order', form({ coupon: 'FREESHIP' }))).status, 400);              // pick up has no delivery fee
+  assert.equal((await call('/api/cd/order', form({ coupon: 'bad code!' }))).status, 400);            // not even a code
+  assert.equal((await call('/api/cd/order', form({ coupon: { $ne: 1 } }))).status, 400);
+  assert.equal(db.orders.length, 0);
+});
+test('coupon: SQL is server-only, adds the discount column and keeps total = subtotal + delivery - coupon', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase/sql/supabase-cd-coupon.sql'), 'utf8');
+  assert.match(sql, /check \(total = subtotal \+ delivery_fee - coupon_discount\)/);
+  assert.match(sql, /revoke all on function public\.cd_apply_coupon\(uuid, text\) from public, anon, authenticated;\s*grant execute on function public\.cd_apply_coupon\(uuid, text\) to service_role;/);
+  assert.match(sql, /yn_coupon_discount\(c\.id, o\.subtotal, coalesce\(o\.delivery_fee, 0\)\)/);
+  assert.match(sql, /payment_status <> 'unpaid' or o\.status <> 'awaiting_payment'/, 'a paid order cannot be re-priced');
+  assert.match(fs.readFileSync(path.join(root, 'supabase/sql/RUN-ORDER.md'), 'utf8'), /`supabase-cd-coupon\.sql`/);
+  const cd = fs.readFileSync(path.join(root, 'src/Cd.tsx'), 'utf8');
+  assert.match(cd, /rpc\('validate_coupon'/); assert.match(cd, /coupon: coupon\?\.code/);
+  assert.doesNotMatch(cd, /coupon_discount|discount_amount/, 'the browser never sends a discount amount');
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Disc, ImagePlus, Minus, Music, Plus, Trash2, Truck, X } from 'lucide-react';
+import { Check, Disc, ImagePlus, Minus, Music, Plus, TicketPercent, Trash2, Truck, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr, useLang } from './lang';
 import { MAX_FILES, MAX_MB, FILE_ACCEPT, fileProblem, uploadPrivate } from './serviceFiles';
@@ -26,6 +26,17 @@ import './cd.css';
 
 
 const money = (n: number) => '$' + Number(n || 0).toFixed(2);
+/** Preview of what a coupon takes off (the server recomputes it from the frozen order). Delivery coupons only touch the delivery fee. */
+function couponOffAmount(c: any, subtotal: number, fee: number) {
+  const delivery = c.type === 'delivery_percent' || c.type === 'delivery_fixed';
+  const base = delivery ? fee : subtotal;
+  let d = c.type === 'percent' || c.type === 'delivery_percent' ? base * Number(c.value) / 100 : Number(c.value);
+  if (c.max_discount != null) d = Math.min(d, Number(c.max_discount));
+  return Math.round(Math.max(0, Math.min(d, base)) * 100) / 100;
+}
+const couponText = (c: any) => c.type === 'delivery_percent' ? (Number(c.value) >= 100 ? tr('Free delivery', 'ដឹកជញ្ជូនឥតគិតថ្លៃ') : `${Number(c.value)}% ${tr('off delivery', 'បញ្ចុះថ្លៃដឹក')}`)
+  : c.type === 'delivery_fixed' ? `${money(Number(c.value))} ${tr('off delivery', 'បញ្ចុះថ្លៃដឹក')}`
+  : c.type === 'percent' ? `${Number(c.value)}% ${tr('off', 'បញ្ចុះ')}` : `${money(Number(c.value))} ${tr('off', 'បញ្ចុះ')}`;
 const num = (v: any) => Number(v);
 const MAX_EXTRA_FILES = MAX_FILES - 1;                       // one file slot is kept for the cover picture
 const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -99,7 +110,17 @@ function useFulfilment() {
       const p: any = r.data;
       if (!p) return;
       setDForm(f => ({ ...f, name: p.name || '', phone: p.phone || '' }));
-      if (p.delivery_lat != null && p.delivery_lng != null) setInitialPt({ lat: Number(p.delivery_lat), lng: Number(p.delivery_lng) });
+      if (p.delivery_lat != null && p.delivery_lng != null) {
+        const pt = { lat: Number(p.delivery_lat), lng: Number(p.delivery_lng) };
+        setInitialPt(pt);
+        // saved delivery details from an earlier order: use them straight away (the customer can still change them)
+        const ph = cleanPhone(p.phone || '');
+        const ad = String(p.delivery_address || '').trim();
+        if (Number.isFinite(pt.lat) && Number.isFinite(pt.lng) && ph && ad) {
+          setPin({ lat: pt.lat, lng: pt.lng, label: ad.slice(0, 120) });
+          setDeliv({ phone: ph, address: ad.slice(0, 300) });
+        }
+      }
     })();
   }, []);
 
@@ -153,8 +174,14 @@ function FulfilmentSection({ f, setErr }: { f: Fulfil; setErr: (s: string) => vo
     if (addr.trim().length < 3) { setErr(tr('Write your address (house number, street, landmark).', 'សូមសរសេរអាសយដ្ឋានរបស់អ្នក (លេខផ្ទះ ផ្លូវ ទីតាំងសម្គាល់)។')); return; }
     setErr('');
     f.setDForm({ ...f.dForm, phone });
+    const full = [addr.trim(), spot.name].filter(Boolean).join(' · ').slice(0, 300);
     setPin({ lat: spot.lat, lng: spot.lng, label: spot.name });
-    setDeliv({ phone: ph, address: [addr.trim(), spot.name].filter(Boolean).join(' · ').slice(0, 300) });
+    setDeliv({ phone: ph, address: full });
+    // remember it for next time (same profile fields the other orders use)
+    supabase.auth.getUser().then(({ data }: any) => {
+      const u = data?.user?.id;
+      if (u) supabase.from('profiles').update({ phone: ph, delivery_address: full, delivery_lat: spot.lat, delivery_lng: spot.lng, delivery_is_default: true }).eq('user_id', u).then(() => {}, () => {});
+    }).catch(() => {});
   }
   const km = store && spot ? calcFee(cfg, store, spot) : null;
 
@@ -228,6 +255,9 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
   const f = useFulfilment();
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [coupon, setCoupon] = useState<any>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
   const [order, setOrder] = useState<{ id: string; sig: string } | null>(null);
   const [paying, setPaying] = useState<{ orderId: string; first?: any; scene?: 'cd'; image?: string } | null>(null);
   const [wantMethod, setWantMethod] = useState<PayMethod>('khqr');
@@ -258,7 +288,9 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
   const needSongs = custom && songs.trim().length < 3 && files.length === 0;
   const needPicture = custom && coverMode === 'upload' && !own;
   const ready = sub.ok && !needSongs && !needPicture && (!!f.pin && !!f.deliv && full.ok);
-  const totalNow = full.ok ? full.quote.total : sub.ok ? sub.quote.total : 0;
+  const baseTotal = full.ok ? full.quote.total : sub.ok ? sub.quote.total : 0;
+  const couponOff = coupon && sub.ok ? couponOffAmount(coupon, full.ok ? full.quote.subtotal : sub.quote.subtotal, full.ok ? full.quote.delivery_fee : 0) : 0;
+  const totalNow = Math.round(Math.max(0, baseTotal - couponOff) * 100) / 100;
   const pay = resolveMethod(wantMethod, { khqrOff: bakongOn === false, walletOk: walletCovers(bal, totalNow) });
 
   /* ---------- files ---------- */
@@ -311,6 +343,21 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
     supabase.storage.from('service-private').remove([path]).catch(() => {});
   }
 
+  /* ---------- coupon ---------- */
+  async function applyCoupon() {
+    const code = couponInput.trim().toUpperCase();
+    if (!code || !sub.ok || couponBusy) return;
+    setCouponBusy(true); setErr('');
+    try {
+      // no delivery fee yet (location not confirmed): ask with a placeholder fee, only to check the coupon is usable; the amount is recomputed live
+      const fee = full.ok && full.quote.delivery_fee > 0 ? full.quote.delivery_fee : 1;
+      const r = await supabase.rpc('validate_coupon', { p_code: code, p_subtotal: full.ok ? full.quote.subtotal : sub.quote.subtotal, p_fee: fee });
+      if (r.error) { setCoupon(null); setErr(/validate_coupon|schema cache/i.test(r.error.message) ? tr('Coupons are not available right now.', 'គូប៉ុងមិនទាន់អាចប្រើបានទេ។') : r.error.message); }
+      else setCoupon(r.data);
+    } catch (e: any) { setCoupon(null); setErr(e?.message || tr('Could not check the coupon.', 'មិនអាចពិនិត្យគូប៉ុងបានទេ។')); }
+    finally { setCouponBusy(false); }
+  }
+
   /* ---------- pay ---------- */
   async function submit() {
     if (busy) return;
@@ -327,6 +374,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
         album_title: albumTitle.trim(), songs: songs.trim(), cover_file: coverMode === 'upload' ? own?.path : undefined, files: files.map(x => x.path),
       }),
       fulfilment: f.ful,
+      coupon: coupon?.code || undefined,
       delivery: f.ful === 'delivery' && f.pin && f.deliv ? { lat: f.pin.lat, lng: f.pin.lng, phone: f.deliv.phone, address: f.deliv.address } : undefined,
     };
     if (!pay.can) { setErr(pay.method === 'wallet' ? tr('Your wallet balance is not enough. Top up your wallet or pay with KHQR.', 'សមតុល្យកាបូបរបស់អ្នកមិនគ្រប់គ្រាន់ទេ។ សូមបញ្ចូលទឹកប្រាក់ ឬបង់តាម KHQR។') : tr('KHQR is not available right now.', 'KHQR មិនទាន់អាចប្រើបានទេ។')); return; }
@@ -506,6 +554,23 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
 
         <FulfilmentSection f={f} setErr={setErr} />
 
+        {/* coupon */}
+        <div className="ssGroup">
+          <span className="ssLabel">{tr('Coupon', 'គូប៉ុង')}</span>
+          {coupon ? (
+            <div className="couponApplied" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <TicketPercent style={{ width: 18, height: 18 }} />
+              <span style={{ flex: 1 }}><b>{coupon.code}</b> <small>{couponText(coupon)}</small></span>
+              <button type="button" className="ssLinkBtn" onClick={() => { setCoupon(null); setCouponInput(''); }} aria-label={tr('Remove coupon', 'ដកគូប៉ុងចេញ')}><X /></button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input style={{ flex: 1, minWidth: 0 }} value={couponInput} onChange={e => setCouponInput(e.target.value.toUpperCase())} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } }} placeholder={tr('Enter coupon code', 'បញ្ចូលលេខកូដគូប៉ុង')} maxLength={40} />
+              <button type="button" className="ssLinkBtn" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim()}>{couponBusy ? tr('Checking…', 'កំពុងពិនិត្យ…') : tr('Apply', 'អនុវត្ត')}</button>
+            </div>
+          )}
+        </div>
+
         {/* live price summary */}
         <section className="ssSummary" aria-live="polite" aria-label={tr('Price summary', 'សង្ខេបតម្លៃ')}>
           {q ? (
@@ -517,7 +582,8 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
               {f.ful === 'delivery' && (
                 <div><dt>{tr('Delivery', 'ដឹកជញ្ជូន')}{fq && fq.distance_km != null && <small> {fq.distance_km.toFixed(1)} km</small>}</dt><dd>{fq ? money(fq.delivery_fee) : tr('choose location', 'ជ្រើសទីតាំង')}</dd></div>
               )}
-              <div className="ssTotal"><dt>{tr('Total', 'សរុប')}</dt><dd>{money(fq ? fq.total : q.total)}</dd></div>
+              {coupon && couponOff > 0 && <div><dt>{tr('Coupon', 'គូប៉ុង')} <small>{coupon.code}</small></dt><dd>-{money(couponOff)}</dd></div>}
+              <div className="ssTotal"><dt>{tr('Total', 'សរុប')}</dt><dd>{money(totalNow)}</dd></div>
             </dl>
           ) : <p className="ssHint">{sub.ok ? '' : sub.error}</p>}
         </section>

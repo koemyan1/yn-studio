@@ -37,11 +37,16 @@ export function parseCdBody(b, userId, { forOrder }) {
   const out = {
     kind, fulfilment: b.fulfilment, point,
     selection: { kind, product_id: kind === 'ready' ? b.product_id : undefined, tier_id: kind === 'custom' ? b.tier_id : undefined, cover, copies: b.copies },
-    phone: '', address: '', note: '', album: { title: '', songs: '' }, files: [], coverFile: '',
+    phone: '', address: '', note: '', album: { title: '', songs: '' }, files: [], coverFile: '', coupon: '',
   };
   if (!forOrder) return out;
 
   out.note = cleanText(b.note, 500);
+  if (b.coupon !== undefined && b.coupon !== null && b.coupon !== '') {
+    const code = typeof b.coupon === 'string' ? b.coupon.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9_-]{1,40}$/.test(code)) return { error: 'That coupon code is not valid.' };
+    out.coupon = code;
+  }
   if (kind === 'custom') out.album = cleanAlbumText(b);
   if (b.fulfilment === 'delivery') {
     out.phone = cleanPhone(d?.phone);
@@ -133,7 +138,7 @@ export function createCdShop(deps) {
         if (p.album.title) choices.push({ group_id: 'album', group_en: 'Album name', group_km: 'ឈ្មោះអាល់ប៊ុម', type: 'text', text: p.album.title, amount: 0 });
         if (p.album.songs) choices.push({ group_id: 'songs-list', group_en: 'Songs wanted', group_km: 'បទចម្រៀងដែលចង់បាន', type: 'text', text: p.album.songs, amount: 0 });
       }
-      const row = (await sb('service_orders', {
+      let row = (await sb('service_orders', {
         method: 'POST', headers: { Prefer: 'return=representation' },
         body: JSON.stringify({
           user_id: user.id, service_key: CD_KEY, price_id: q.price_id, price_label: q.price_label_en,
@@ -145,8 +150,25 @@ export function createCdShop(deps) {
         }),
       }))?.[0];
       if (!row) throw new Error('insert returned nothing');
-      if (wallet) return res.json({ order_id: row.id, order_number: svcNo(row.id), total: Number(row.total), currency: 'USD', method: 'wallet', quote: q });
-      res.json({ ...(await qrFor(row)), quote: q });
+      // Coupon: the database works the discount out from the prices frozen on this order and lowers the total BEFORE any QR is made.
+      let discount = 0;
+      if (p.coupon) {
+        try {
+          discount = Number(await sb('rpc/cd_apply_coupon', { method: 'POST', body: JSON.stringify({ p_order_id: row.id, p_code: p.coupon }) })) || 0;
+          const fresh = (await sb(`service_orders?id=eq.${row.id}&select=*&limit=1`))?.[0];
+          if (!fresh) throw new Error('order vanished');
+          row = fresh;
+          // the admin sees the coupon next to the other answers of the order
+          const withCoupon = [...(Array.isArray(row.choices) ? row.choices : []), { group_id: 'coupon', group_en: 'Coupon', group_km: 'គូប៉ុង', type: 'text', text: `${p.coupon} · -$${discount.toFixed(2)}`, amount: 0 }];
+          await sb(`service_orders?id=eq.${row.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ choices: withCoupon }) }).catch(() => {});
+        } catch (e) {
+          await sb(`service_orders?id=eq.${row.id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => {});
+          const m = String(e?.message || '').match(/"message":"((?:[^"\\]|\\.)*)"/);
+          return res.status(400).json({ error: m ? m[1] : 'That coupon cannot be used.', code: 'coupon' });
+        }
+      }
+      if (wallet) return res.json({ order_id: row.id, order_number: svcNo(row.id), total: Number(row.total), currency: 'USD', method: 'wallet', discount, quote: q });
+      res.json({ ...(await qrFor(row)), discount, quote: q });
     } catch (e) {
       log.error('cd order', e);
       res.status(500).json({ error: 'Could not create your order. Please try again.' });

@@ -36,3 +36,7 @@ customer's own picture / list under "Customer files". Move them to Preparing -> 
 - Customers upload their own cover to the private bucket (`service-private`); gallery and ready-made pictures live in the public bucket `cd-media`.
 - Songs are written as text or attached as a picture/PDF list. Audio files are not uploaded through the site.
 - The Khmer wording on the customer page was written by an AI: have a Khmer speaker read it.
+
+## Coupons on CD orders
+
+Run `supabase/sql/supabase-coupon-delivery.sql` and then `supabase/sql/supabase-cd-coupon.sql` (rows 47j and 47k in `RUN-ORDER.md`). The CD order sheet then has a **Coupon** box. Create coupons in **Admin → Coupons** (percent / fixed off the CD price, free delivery, or a discount on the delivery fee). The coupon shows next to the order's other answers in **Admin → Service orders**.
