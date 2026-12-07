@@ -818,36 +818,40 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
   const at = Math.max(0, CD_STEPS.indexOf(o.status as any));
   const cancelled = o.status === 'cancelled';
   const unpaid = o.status === 'awaiting_payment';
+  const done = o.status === 'done';
   const wait = waiting(o);
-  const making = !cancelled && !unpaid && o.status !== 'done';
+  const making = !cancelled && !unpaid && !done;
+  const tone = cancelled ? 'off' : unpaid ? (wait ? 'wait' : 'off') : done ? 'done' : 'making';
+  const chip = cancelled ? tr('Cancelled', 'បានលុបចោល')
+    : unpaid ? (wait ? tr('Waiting for payment', 'រង់ចាំការទូទាត់') : tr('Expired', 'ផុតកំណត់'))
+    : cdStepLabel(CD_STEPS[at], o.fulfilment);
   return (
-    <li className={'cdOrder' + (cancelled ? ' off' : '')}>
-      <div className="cdOrderArt"><AlbumArt size="sm" spin={making} image={image} discPrint={printed} label={o.price_label} /></div>
-      <div className="cdOrderBody">
-        <b className="cdOrderTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
-        {making || o.status === 'done' ? <span className={'cdStatusNow' + (o.status === 'done' ? ' isDone' : '')}><i aria-hidden="true" />{cdStepHint(CD_STEPS[at], o.fulfilment)}</span> : null}
-        <small>{svcNo(o.id)} · {new Date(o.created_at).toLocaleDateString()}</small>
-        <div className="cdOrderRow">
-          <span className="cdOrderQty">{o.quantity} × CD</span>
-          <span className="cdOrderTotal">{money(o.total)}</span>
-        </div>
-        {unpaid && <span className={'svcStatus ' + (wait ? 's-new' : 's-declined')}>{wait ? tr('Waiting for payment', 'រង់ចាំការទូទាត់') : tr('Expired', 'ផុតកំណត់')}</span>}
-        {cancelled && <span className="svcStatus s-declined">{tr('Cancelled', 'បានលុបចោល')}</span>}
+    <li className={'cdTicket tone-' + tone}>
+      <div className="cdTicketHero">
+        <span className="cdTicketChip"><i aria-hidden="true" />{chip}</span>
+        <span className="cdTicketNo">{svcNo(o.id)}</span>
+        <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} label={o.price_label} /></div>
       </div>
-      {making || o.status === 'done' ? (
-        <div className={'cdTrack' + (o.status === 'done' ? ' isDone' : '')}>
-          <ol className="cdTrackSteps" style={{ ['--p' as any]: at / (CD_STEPS.length - 1) }} aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
+      <div className="cdTicketBody">
+        <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
+        <small className="cdTicketDate">{new Date(o.created_at).toLocaleDateString()}</small>
+        {making || done ? (
+          <ol className="cdLine" aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
             {CD_STEPS.map((s, i) => (
               <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
                 <i aria-hidden="true">{i < at ? <Check /> : cdStepIcon(s, o.fulfilment)}</i>
-                <span>{cdStepLabel(s, o.fulfilment)}</span>
+                <div><b>{cdStepLabel(s, o.fulfilment)}</b>{i === at && <small>{cdStepHint(s, o.fulfilment)}</small>}</div>
               </li>
             ))}
           </ol>
-        </div>
-      ) : null}
-      {wait && <button type="button" className="cdOrderPay" onClick={() => onPay(o.id)}>{tr('Pay now', 'បង់ឥឡូវនេះ')} · {money(o.total)}</button>}
-      {cancelled && o.cancel_reason && <p className="ssHint cdOrderNote">{o.cancel_reason}{o.refund_status === 'refunded' ? ' · ' + tr('Refunded', 'បានសងប្រាក់វិញ') : ''}</p>}
+        ) : null}
+        {cancelled && o.cancel_reason && <p className="ssHint cdOrderNote">{o.cancel_reason}{o.refund_status === 'refunded' ? ' · ' + tr('Refunded', 'បានសងប្រាក់វិញ') : ''}</p>}
+      </div>
+      <div className="cdTicketFoot">
+        <span className="cdOrderQty">{o.quantity} × CD</span>
+        <span className="cdOrderTotal">{money(o.total)}</span>
+        {wait && <button type="button" className="cdOrderPay" onClick={() => onPay(o.id)}>{tr('Pay now', 'បង់ឥឡូវនេះ')} · {money(o.total)}</button>}
+      </div>
     </li>
   );
 }
