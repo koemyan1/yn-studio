@@ -1,12 +1,13 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Check, Disc, ExternalLink, ImagePlus, Minus, Music, Plus, Store, Trash2, Truck, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, Disc, ImagePlus, Minus, Music, Plus, Trash2, Truck, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr, useLang } from './lang';
 import { MAX_FILES, MAX_MB, FILE_ACCEPT, fileProblem, uploadPrivate } from './serviceFiles';
 import { cleanPhone } from '../shared/serviceMath.js';
+import { calcFee } from './deliveryFee';
 import { computeCdQuote } from '../shared/cdMath.js';
 import type { CdCover, CdProduct, CdSelection, CdSettings, CdTier } from '../shared/cdMath.js';
-import { ServiceOrderCard, fetchMyOrders, loc, mapsLink, useOrderLive } from './ServiceOrder';
+import { ServiceOrderCard, fetchMyOrders, loc, useOrderLive } from './ServiceOrder';
 import type { Api, MyOrder, PayProps } from './ServiceOrder';
 import { CdPaidScreen, CdPayOrder, PayMethodPicker, payServiceWithWallet, resolveMethod, useWalletUsd, walletCovers } from './CdPay';
 import type { PayMethod, WalletPaid } from './CdPay';
@@ -23,7 +24,6 @@ import './cd.css';
    followed in "Your CD orders". After either payment the customer sees the same celebration (PaymentScene "cd").
    --------------------------------------------------------------------------------------------- */
 
-const MapPanel = lazy(() => import('./mapCheckout').then(m => ({ default: m.MapDeliveryPanel })));
 
 const money = (n: number) => '$' + Number(n || 0).toFixed(2);
 const num = (v: any) => Number(v);
@@ -80,7 +80,7 @@ export function useCdData(): CdData | null | undefined {
 type Pin = { lat: number; lng: number; label: string };
 
 function useFulfilment() {
-  const [ful, setFul] = useState<'pickup' | 'delivery'>('pickup');
+  const [ful, setFul] = useState<'pickup' | 'delivery'>('delivery');
   const [cfg, setCfg] = useState<any>(null);
   const [pin, setPin] = useState<Pin | null>(null);
   const [deliv, setDeliv] = useState<{ phone: string; address: string } | null>(null);
@@ -108,39 +108,85 @@ function useFulfilment() {
 }
 type Fulfil = ReturnType<typeof useFulfilment>;
 
+const shortLabel = (name: string) => name.split(',').slice(0, 3).join(',').trim();
+async function findPlaces(q: string): Promise<{ name: string; lat: number; lng: number }[]> {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=0&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
+    const j = await r.json();
+    return (Array.isArray(j) ? j : []).map((x: any) => ({ name: shortLabel(x.display_name || ''), lat: Number(x.lat), lng: Number(x.lon) }))
+      .filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng));
+  } catch { return []; }
+}
+
+/** Delivery only. No map: the customer types the address and phone, then finds the spot by searching or with the phone's location. */
 function FulfilmentSection({ f, setErr }: { f: Fulfil; setErr: (s: string) => void }) {
-  const { ful, setFul, cfg, pin, setPin, setDeliv, store } = f;
+  const { pin, setPin, setDeliv, cfg, store } = f;
+  const [phone, setPhone] = useState(f.dForm.phone || '');
+  const [addr, setAddr] = useState('');
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<{ name: string; lat: number; lng: number }[]>([]);
+  const [spot, setSpot] = useState<{ lat: number; lng: number; name: string } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [locBusy, setLocBusy] = useState(false);
+  useEffect(() => { if (f.dForm.phone && !phone) setPhone(f.dForm.phone); }, [f.dForm.phone]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function search() {
+    if (!q.trim()) return;
+    setSearching(true); setErr('');
+    const r = await findPlaces(q.trim());
+    setResults(r); setSearching(false);
+    if (!r.length) setErr(tr('Nothing found. Try another street or place name, or use your location.', 'រកមិនឃើញទេ។ សូមសាកឈ្មោះផ្លូវ ឬទីកន្លែងផ្សេង ឬប្រើទីតាំងរបស់អ្នក។'));
+  }
+  function useMyLocation() {
+    if (!('geolocation' in navigator)) { setErr(tr('This device cannot share its location.', 'ឧបករណ៍នេះមិនអាចចែករំលែកទីតាំងបានទេ។')); return; }
+    setLocBusy(true); setErr('');
+    navigator.geolocation.getCurrentPosition(
+      pos => { setLocBusy(false); setSpot({ lat: pos.coords.latitude, lng: pos.coords.longitude, name: tr('My current location', 'ទីតាំងបច្ចុប្បន្នរបស់ខ្ញុំ') }); setResults([]); },
+      () => { setLocBusy(false); setErr(tr('Location not allowed. Search your street or place instead.', 'មិនបានអនុញ្ញាតទីតាំង។ សូមស្វែងរកផ្លូវ ឬទីកន្លែងរបស់អ្នកជំនួស។')); },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  }
+  function confirm() {
+    const ph = cleanPhone(phone);
+    if (!ph) { setErr(tr('Enter a valid phone number.', 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ។')); return; }
+    if (!spot) { setErr(tr('Search your street or place, or use your location, so we can work out the delivery fee.', 'សូមស្វែងរកផ្លូវ ឬទីកន្លែងរបស់អ្នក ឬប្រើទីតាំងរបស់អ្នក ដើម្បីគណនាថ្លៃដឹកជញ្ជូន។')); return; }
+    if (addr.trim().length < 3) { setErr(tr('Write your address (house number, street, landmark).', 'សូមសរសេរអាសយដ្ឋានរបស់អ្នក (លេខផ្ទះ ផ្លូវ ទីតាំងសម្គាល់)។')); return; }
+    setErr('');
+    f.setDForm({ ...f.dForm, phone });
+    setPin({ lat: spot.lat, lng: spot.lng, label: spot.name });
+    setDeliv({ phone: ph, address: [addr.trim(), spot.name].filter(Boolean).join(' · ').slice(0, 300) });
+  }
+  const km = store && spot ? calcFee(cfg, store, spot) : null;
+
   return (
     <div className="ssGroup">
-      <span className="ssLabel">{tr('How do you want it?', 'តើអ្នកចង់បានដោយរបៀបណា?')}</span>
-      <div className="ssTwo" role="radiogroup" aria-label={tr('Pick up or delivery', 'មកយក ឬដឹកជញ្ជូន')}>
-        <button type="button" role="radio" aria-checked={ful === 'pickup'} className={'ssBig' + (ful === 'pickup' ? ' on' : '')} onClick={() => { setFul('pickup'); setErr(''); }}><Store /><b>{tr('Pick up', 'មកយក')}</b><small>{tr('Free', 'ឥតគិតថ្លៃ')}</small></button>
-        <button type="button" role="radio" aria-checked={ful === 'delivery'} className={'ssBig' + (ful === 'delivery' ? ' on' : '')} onClick={() => { setFul('delivery'); setErr(''); }}><Truck /><b>{tr('Delivery', 'ដឹកជញ្ជូន')}</b></button>
-      </div>
-
-      {/* pick up: the store name and address only (no map); delivery below keeps its pin map */}
-      {ful === 'pickup' && (
+      <span className="ssLabel"><Truck style={{ width: 16, height: 16, verticalAlign: '-3px', marginRight: 6 }} />{tr('Delivery', 'ដឹកជញ្ជូន')}</span>
+      {pin ? (
         <div className="ssStore">
-          <b>{cfg?.store_name || tr('Our store', 'ហាងរបស់យើង')}</b>
-          {cfg?.store_address && <p>{cfg.store_address}</p>}
-          {mapsLink(cfg, store) &&<a className="ssLinkBtn" href={mapsLink(cfg, store)} target="_blank" rel="noreferrer"><ExternalLink />{tr('Open in Maps', 'បើកក្នុងផែនទី')}</a>}
+          <b>{f.deliv?.address || pin.label}</b>
+          <p>{f.deliv?.phone}</p>
+          <button type="button" className="ssLinkBtn" onClick={() => { setPin(null); setDeliv(null); }}>{tr('Change delivery details', 'ផ្លាស់ប្តូរព័ត៌មានដឹកជញ្ជូន')}</button>
         </div>
-      )}
-
-      {ful === 'delivery' && (
-        <Suspense fallback={<div className="mapLazyHold" />}>
-          <MapPanel
-            store={store} cfg={cfg} initial={f.initialPt} form={f.dForm} setForm={f.setDForm} makeDefault={f.makeDefault} setMakeDefault={f.setMakeDefault}
-            pin={pin} hideTrackNote setMsg={setErr}
-            onConfirm={(p: any, d: any) => {
-              const phone = cleanPhone(d.phone);
-              if (!phone) { setErr(tr('Enter a valid phone number.', 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ។')); return; }
-              setErr(''); setPin(p);
-              setDeliv({ phone, address: [p.label, d.delivery_notes].filter(Boolean).join(' · ').slice(0, 300) });
-            }}
-            onEdit={() => { setPin(null); setDeliv(null); }}
-          />
-        </Suspense>
+      ) : (
+        <div className="ssStore">
+          <label className="ssLabel">{tr('Phone number', 'លេខទូរស័ព្ទ')}
+            <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+855 …" />
+          </label>
+          <label className="ssLabel">{tr('Your address', 'អាសយដ្ឋានរបស់អ្នក')}
+            <textarea rows={2} maxLength={200} value={addr} onChange={e => setAddr(e.target.value)} placeholder={tr('House number, street, landmark', 'លេខផ្ទះ ផ្លូវ ទីតាំងសម្គាល់')} />
+          </label>
+          <span className="ssLabel">{tr('Where should we deliver? (for the delivery fee)', 'តើយើងដឹកទៅទីណា? (សម្រាប់គណនាថ្លៃដឹកជញ្ជូន)')}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input style={{ flex: 1, minWidth: 0 }} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} placeholder={tr('Search street or place', 'ស្វែងរកផ្លូវ ឬទីកន្លែង')} />
+            <button type="button" className="ssLinkBtn" onClick={search} disabled={searching}>{searching ? '…' : tr('Search', 'ស្វែងរក')}</button>
+          </div>
+          <button type="button" className="ssLinkBtn" onClick={useMyLocation} disabled={locBusy}>{locBusy ? tr('Finding you…', 'កំពុងរកអ្នក…') : tr('Use my current location', 'ប្រើទីតាំងបច្ចុប្បន្នរបស់ខ្ញុំ')}</button>
+          {results.map((r, i) => (
+            <button type="button" key={i} className="ssLinkBtn" style={{ textAlign: 'left' }} onClick={() => { setSpot(r); setResults([]); setQ(r.name); setErr(''); }}>{r.name}</button>
+          ))}
+          {spot && <p className="ssHint">📍 {spot.name}{km ? ` · ${km.km.toFixed(1)} km` : ''}</p>}
+          <button type="button" className="svcPrimary" onClick={confirm}>{tr('Confirm delivery details', 'បញ្ជាក់ព័ត៌មានដឹកជញ្ជូន')}</button>
+        </div>
       )}
     </div>
   );
@@ -211,7 +257,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
   const full = f.ful === 'delivery' && f.pin ? run('delivery', f.pin) : sub;
   const needSongs = custom && songs.trim().length < 3 && files.length === 0;
   const needPicture = custom && coverMode === 'upload' && !own;
-  const ready = sub.ok && !needSongs && !needPicture && (f.ful === 'pickup' || (!!f.pin && !!f.deliv && full.ok));
+  const ready = sub.ok && !needSongs && !needPicture && (!!f.pin && !!f.deliv && full.ok);
   const totalNow = full.ok ? full.quote.total : sub.ok ? sub.quote.total : 0;
   const pay = resolveMethod(wantMethod, { khqrOff: bakongOn === false, walletOk: walletCovers(bal, totalNow) });
 
@@ -272,7 +318,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
     if (!sub.ok) { setErr(sub.error); return; }
     if (needSongs) { setErr(tr('Write the songs you want, or attach a list of them.', 'សូមសរសេរបទចម្រៀងដែលអ្នកចង់បាន ឬភ្ជាប់បញ្ជីបទចម្រៀង។')); return; }
     if (needPicture) { setErr(tr('Upload the picture you want on the disc.', 'សូមផ្ទុកឡើងរូបភាពដែលអ្នកចង់បានលើឌីស។')); return; }
-    if (f.ful === 'delivery' && (!f.pin || !f.deliv)) { setErr(tr('Choose your delivery location on the map first.', 'សូមជ្រើសរើសទីតាំងដឹកជញ្ជូនលើផែនទីជាមុនសិន។')); return; }
+    if (f.ful === 'delivery' && (!f.pin || !f.deliv)) { setErr(tr('Confirm your delivery details first.', 'សូមបញ្ជាក់ព័ត៌មានដឹកជញ្ជូនរបស់អ្នកជាមុនសិន។')); return; }
     if (!full.ok) { setErr(full.error); return; }
     const body = {
       kind: mode.kind, copies: copiesN, note: note.trim(),
@@ -493,12 +539,32 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
 }
 
 /** The "make my own album" sheet opened straight from the Services page (like the other services). Loads the CD tables itself. */
+
+/** If anything in the CD screens ever throws, show a small message instead of a white screen. */
+class CdBoundary extends React.Component<{ onClose?: () => void; children: React.ReactNode }, { err: string }> {
+  state = { err: '' };
+  static getDerivedStateFromError(e: any) { return { err: String(e?.message || e || 'error') }; }
+  componentDidCatch(e: any) { try { console.error('CD screen error', e); } catch { /* ignore */ } }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="ssOverlay" role="alertdialog" style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.45)' }}>
+        <div style={{ background: '#fff', color: '#111', borderRadius: 16, padding: 20, maxWidth: 360, margin: 16 }}>
+          <b>{tr('Something went wrong with the CD order.', 'មានបញ្ហាជាមួយការបញ្ជាទិញស៊ីឌី។')}</b>
+          <p style={{ fontSize: 13, opacity: .7, wordBreak: 'break-word' }}>{this.state.err}</p>
+          <button type="button" className="svcPrimary" onClick={() => { this.setState({ err: '' }); this.props.onClose?.(); }}>{tr('Close', 'បិទ')}</button>
+        </div>
+      </div>
+    );
+  }
+}
+
 export function CdOrderSheet({ api, PayModal, bakongOn, onClose, onChanged }: { api: Api; PayModal: React.ComponentType<PayProps>; bakongOn?: boolean | null; onClose: () => void; onChanged: () => void }) {
   const data = useCdData();
   const unavailable = data !== undefined && (!data || !data.settings.enabled || !data.settings.custom_enabled || data.tiers.length === 0);
   useEffect(() => { if (unavailable) onClose(); }, [unavailable, onClose]);
   if (!data || unavailable) return null;
-  return <CdSheet data={data} mode={{ kind: 'custom' }} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={onClose} onChanged={onChanged} />;
+  return <CdBoundary onClose={onClose}><CdSheet data={data} mode={{ kind: 'custom' }} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={onClose} onChanged={onChanged} /></CdBoundary>;
 }
 
 /* ============================================ the page ============================================ */
@@ -593,7 +659,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
           </section>
         )}
       </main>
-      {sheet && data && api && PayModal && <CdSheet data={data} mode={sheet} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={() => setSheet(null)} onChanged={loadOrders} />}
+      {sheet && data && api && PayModal && <CdBoundary onClose={() => setSheet(null)}><CdSheet data={data} mode={sheet} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={() => setSheet(null)} onChanged={loadOrders} /></CdBoundary>}
       {payOrder && PayModal && <CdPayOrder orderId={payOrder.id} total={payOrder.total} PayModal={PayModal} bakongOn={bakongOn} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
       <Nav />
     </>

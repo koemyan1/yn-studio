@@ -2,6 +2,10 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: CD order is delivery only, no map
+- The CD order sheet no longer has the **Pick up** button or any map (so the white screen after tapping Delivery cannot happen). The customer types phone + address, then finds the spot with **Search** or **Use my current location**; the delivery fee is still worked out from the distance. `src/Cd.tsx` no longer loads the map library.
+- `CdBoundary` is back around the CD sheet: if anything ever throws it shows a small message with the reason instead of a white page.
+
 ## Unreleased: CD service - pay with KHQR or wallet, new payment animation
 - CD order sheet: the embedded pick-up map is removed. Pick-up shows the shop name, address and **Open in Maps**; the delivery pin map stays.
 - The customer can now pay with **Bakong KHQR or their dollar wallet** (new `src/CdPay.tsx`, `src/cdPay.css`). The wallet is greyed out with a **Top up your wallet** button when the balance is too low; with Bakong off the wallet still works. **Pay now** on an unpaid CD order offers the same choice.

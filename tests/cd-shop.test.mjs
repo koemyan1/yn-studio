@@ -352,10 +352,11 @@ test('SQL: pay_service_order_with_wallet only takes the order\'s own frozen tota
   assert.match(fs.readFileSync(path.join(root, 'supabase/sql/RUN-ORDER.md'), 'utf8'), /`supabase-service-wallet-payment\.sql`/);
 });
 
-test('page: pick up shows no map, KHQR and wallet are both offered, one celebration for both', () => {
+test('page: delivery only, no map and no pick-up, KHQR and wallet are both offered, one celebration for both', () => {
   const cd = fs.readFileSync(path.join(root, 'src/Cd.tsx'), 'utf8');
-  assert.doesNotMatch(cd, /PinMapL|<PinMap\b/, 'the pick-up map is gone');
-  assert.match(cd, /MapPanel/, 'delivery keeps its pin map');
+  assert.doesNotMatch(cd, /PinMapL|<PinMap\b|MapPanel|mapCheckout|leaflet/i, 'no map (and no Leaflet) in the CD sheet');
+  assert.doesNotMatch(cd, /setFul\('pickup'\)|Pick up/, 'the pick-up button is gone');
+  assert.match(cd, /class CdBoundary/, 'an error can never white-screen the page');
   assert.match(cd, /PayMethodPicker/); assert.match(cd, /payServiceWithWallet/); assert.match(cd, /CdPaidScreen/);
   assert.match(cd, /scene: 'cd'/, 'the KHQR popup is told to show the CD scene');
   const pay = fs.readFileSync(path.join(root, 'src/CdPay.tsx'), 'utf8');
