@@ -60,6 +60,21 @@ export function cleanSettings(s) {
  * }
  * @returns { ok: true, quote } | { ok: false, code, error }
  */
+/** A picture position the admin dragged to: {x, y, z} with sane limits, or null when it is missing / not moved. Never trusts the stored value blindly. */
+export function cleanFrame(f) {
+  if (!f || typeof f !== 'object') return null;
+  const x = Number(f.x), y = Number(f.y), z = Number(f.z);
+  if (![x, y, z].every(Number.isFinite)) return null;
+  const r = n => Math.round(n * 1000) / 1000;
+  const out = { x: r(Math.min(3, Math.max(-3, x))), y: r(Math.min(3, Math.max(-3, y))), z: r(Math.min(3, Math.max(1, z))) };
+  return out.x === 0 && out.y === 0 && out.z === 1 ? null : out;
+}
+/** A picture link kept on an order: https only, no spaces or quotes. */
+export function cleanArtUrl(u) {
+  const s = String(u || '').trim();
+  return /^https:\/\/[^\s"'<>]{1,1000}$/.test(s) ? s : '';
+}
+
 export function computeCdQuote(input) {
   const { tiers = [], covers = [], products = [], selection, fulfilment, deliveryCfg, deliveryPoint } = input || {};
   if (!selection || typeof selection !== 'object') return fail('bad_request', 'The request is incomplete.');
@@ -74,7 +89,7 @@ export function computeCdQuote(input) {
   const lines = [];       // the same, flattened for the price summary in the browser
 
   const line = (group_id, group_en, group_km, label_en, label_km, cents, extra = {}) => {
-    choices.push({ group_id, group_en, group_km, type: 'single', options: [{ option_id: extra.option_id || group_id, label_en, label_km, price_type: 'fixed', price: fromCents(cents), amount: fromCents(cents) }], amount: fromCents(cents), ...(extra.image_url ? { image_url: extra.image_url } : {}) });
+    choices.push({ group_id, group_en, group_km, type: 'single', options: [{ option_id: extra.option_id || group_id, label_en, label_km, price_type: 'fixed', price: fromCents(cents), amount: fromCents(cents) }], amount: fromCents(cents), ...(extra.image_url ? { image_url: extra.image_url } : {}), ...(extra.art ? { art: extra.art } : {}) });
     lines.push({ label_en, label_km, amount: fromCents(cents) });
   };
 
@@ -85,7 +100,13 @@ export function computeCdQuote(input) {
     unitCents = money(p.price);
     if (!Number.isFinite(unitCents)) return fail('bad_product', 'This CD has an invalid price.');
     priceId = String(p.id); labelEn = String(p.title_en || ''); labelKm = String(p.title_km || ''); image = String(p.image_url || '');
-    line('cd', 'CD', 'ស៊ីឌី', labelEn, labelKm || labelEn, unitCents, { option_id: priceId, image_url: image });
+    // the album art the admin set up (disc picture + how each picture was dragged to fit) is frozen on the order, so the customer's order card keeps showing the same album
+    const art = {};
+    const discUrl = cleanArtUrl(p.disc_image_url), cf = cleanFrame(p.cover_frame), df = cleanFrame(p.disc_frame);
+    if (discUrl) art.disc_image_url = discUrl;
+    if (cf) art.cover_frame = cf;
+    if (df) art.disc_frame = df;
+    line('cd', 'CD', 'ស៊ីឌី', labelEn, labelKm || labelEn, unitCents, { option_id: priceId, image_url: image, art: Object.keys(art).length ? art : null });
   } else if (selection.kind === 'custom') {
     if (!settings.custom_enabled) return fail('off', 'Making your own album is not available right now.');
     const tier = tiers.find(x => x.enabled !== false && String(x.id) === String(selection.tier_id));

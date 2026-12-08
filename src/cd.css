@@ -259,3 +259,27 @@
 @media(hover:none){.cdOrderPay{min-height:52px}}
 /* ---- iPad / computer: roomier ticket ---- */
 @media(min-width:1040px){.cdTicketHero{padding:62px 24px 30px}.cdTicketTitle{font-size:19px}}
+
+/* ================= Admin: album designer (ready-made CDs). Click the album cover or the disc, add its picture, drag it to fit ================= */
+.cdaDesigner{display:grid;gap:12px;padding:14px;border-radius:18px;background:var(--cd-soft,#e6f6f3);border:1px solid var(--svc-line,#dfe8e6)}
+.cdaStage{width:min(100%,380px);margin:0 auto;padding:6px 0 2px}
+.cdaParts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.cdaDesigner .cdaParts button{min-height:42px;padding:0 18px;border-radius:999px;border:1.5px solid var(--svc-line,#d3dfdc);background:var(--card,#fff);color:var(--ink,#241b35);font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.cdaDesigner .cdaParts button.on{background:var(--cd,#0b7f72);border-color:var(--cd,#0b7f72);color:#fff}
+.cdaTip{margin:0;text-align:center}
+.cdaDesigner .saBtns{justify-content:center}
+/* the sleeve and the disc are buttons in the admin preview; the one being edited gets a ring */
+.cdAlbum.edit .cdSleeve,.cdAlbum.edit .cdAlbDisc{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cdAlbum.edit .cdAlbDisc{animation:none}
+.cdAlbum.edit .cdSleeve:focus-visible{outline:3px solid #0b7f72;outline-offset:3px}
+.cdAlbum.edit .cdAlbDisc:focus-visible{outline:3px solid #0b7f72;outline-offset:3px}
+.cdAlbum.edit .cdSleeve.on{outline:3px solid #0b7f72;outline-offset:3px}
+.cdAlbum.edit .cdAlbDisc.on{box-shadow:0 0 0 3px #0b7f72,0 0 0 7px rgba(11,127,114,.25)}
+.cdAlbum.edit:not(:hover) .cdAlbDisc:not(.on){transition:transform .2s}
+@media(hover:hover){.cdAlbum.edit .cdSleeve:not(.on):hover{outline:3px solid rgba(11,127,114,.45);outline-offset:3px}.cdAlbum.edit .cdAlbDisc:not(.on):hover{box-shadow:0 0 0 3px rgba(11,127,114,.45)}}
+.cdaLeft,.cdaRight{display:grid;gap:12px;align-content:start;min-width:0}
+/* iPad / computer: preview on the left, the drag editor on the right */
+@media(min-width:900px){
+  .cdaDesigner{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:24px}
+  .cdaRight .cdFrame{margin-top:0}
+}

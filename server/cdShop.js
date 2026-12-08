@@ -86,7 +86,7 @@ export function createCdShop(deps) {
     const settings = (await sb('cd_settings?id=eq.1&select=*&limit=1'))?.[0] || null;
     if (!settings) return { settings: null };
     if (kind === 'ready') {
-      const products = await sb('cd_products?enabled=eq.true&select=id,title_en,title_km,image_url,price,enabled&order=sort_order.asc');
+      const products = await sb('cd_products?enabled=eq.true&select=*&order=sort_order.asc');
       return { settings, products: products || [], tiers: [], covers: [] };
     }
     const [tiers, covers] = await Promise.all([

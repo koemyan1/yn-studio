@@ -2,6 +2,12 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: album designer for ready-made CDs (album cover + disc, drag to fit)
+- **Admin, CDs, Ready-made CDs:** the single picture box is now an **album designer**. The preview is the album the way the customer sees it (the sleeve in front, the disc half pulled out behind it). **Click the album cover** to add its picture: it appears as a square and can be dragged and zoomed to fit. **Click the disc** to add a picture that is printed on the whole disc: it appears inside a circle (with the hole) and can be dragged and zoomed to fit the disc. The preview updates live while dragging. Extra buttons: "Use the cover picture on the disc", "Remove". No disc picture = the old look (a silver disc with the cover as a small label).
+- **Customer side:** the CD grid, the order sheet and "Your CD orders" show the album exactly as the admin framed it. The disc picture and both framings are saved on the order when it is placed, so an order keeps its album even if the admin changes the CD later.
+- New shared file `src/albumArt.tsx` (album, drag editor, helpers) used by both the customer page and the admin, so both always look the same. `shared/cdMath.js`: `cleanFrame` / `cleanArtUrl` check what is frozen on the order.
+- **SQL (optional, once): run `supabase/sql/supabase-cd-album-art.sql`** (row 47l in `RUN-ORDER.md`). Until it is run, ready-made CDs keep working with one picture, and saving a disc picture tells the admin which file to run. Tests: `tests/cd-shop.test.mjs`.
+
 ## Unreleased: CD order status looks right on phone, iPad and computer
 - **Fixed:** the "Your CD orders" tickets could collapse into a squeezed side-by-side row (album, title and price crushed together, the step line turned into small boxes). Cause: the section reused the Services page class `svcMine`, whose old request-list rules (`.svcMine li { display:flex ... }`) overrode the ticket layout whenever the Services styles were loaded. The CD section now has its own class (`cdMine`) and the ticket rules cannot be overridden by list rules any more.
 - **Layout:** 1 column on phones, 2 on iPad / large phones in landscape (from 640px), 3 on computers (from 1040px), 4 on very wide screens. Cards keep their own height (no big empty gaps next to a taller card). Extra padding tweaks for small phones (320-380px) and a taller **Pay now** button on touch screens.

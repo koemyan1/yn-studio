@@ -451,9 +451,58 @@ test('picture position: validated, shown to the admin as text, and never changes
 });
 test('album preview: sleeve + disc sliding out, drag/zoom editor, framed picture is what gets uploaded', () => {
   const cd = fs.readFileSync(path.join(root, 'src/Cd.tsx'), 'utf8'), css = fs.readFileSync(path.join(root, 'src/cd.css'), 'utf8');
-  assert.match(cd, /function AlbumArt\(/); assert.match(cd, /function FrameEditor\(/); assert.match(cd, /function clampFrame\(/);
+  const art = fs.readFileSync(path.join(root, 'src/albumArt.tsx'), 'utf8');   // the album + drag editor are shared with Admin -> CDs
+  assert.match(art, /function AlbumArt\(/); assert.match(art, /function FrameEditor\(/); assert.match(art, /function clampFrame\(/);
+  assert.match(cd, /from '\.\/albumArt'/);
   assert.match(cd, /<AlbumArt size="sm"/, 'the CD cards show the album');
   assert.match(cd, /<AlbumArt key=\{/, 'the order sheet shows the album with the disc spinning');
   assert.match(cd, /cropSquare\(own\.preview, frame\)/); assert.match(cd, /cover_file: coverMode === 'upload' \? coverFile/);
   assert.match(css, /\.cdAlbDisc\{[^}]*left:37%/); assert.match(css, /\.cdAlbum\.spin \.cdD2/);
+});
+
+/* ------------------------------------------------------------ album art (disc picture + drag-to-fit framing) */
+import { cleanFrame, cleanArtUrl } from '../shared/cdMath.js';
+
+test('album art: cleanFrame keeps sane numbers, clamps, and drops junk or an unmoved picture', () => {
+  assert.deepEqual(cleanFrame({ x: 0.12345, y: -0.05, z: 1.4 }), { x: 0.123, y: -0.05, z: 1.4 });
+  assert.deepEqual(cleanFrame({ x: 99, y: -99, z: 99 }), { x: 3, y: -3, z: 3 });       // clamped, never trusted
+  assert.deepEqual(cleanFrame({ x: 0, y: 0, z: 0.2 }), null);                         // zoom below 1 becomes 1 = not moved
+  assert.equal(cleanFrame({ x: 0, y: 0, z: 1 }), null);
+  for (const bad of [null, undefined, 'x', 5, [], { x: 'a', y: 0, z: 1 }, { x: 0, y: 0 }, { x: NaN, y: 0, z: 1 }]) assert.equal(cleanFrame(bad), null, JSON.stringify(bad));
+  assert.equal(cleanArtUrl('https://x/disc.jpg'), 'https://x/disc.jpg');
+  for (const bad of ['', null, 'http://x/a.jpg', 'javascript:alert(1)', 'https://x/a b.jpg', 'https://x/"onerror=1', 'data:image/png;base64,AAAA']) assert.equal(cleanArtUrl(bad), '', String(bad));
+});
+
+test('album art: a ready-made CD order freezes the disc picture and both framings; a CD without art gets none', () => {
+  const withArt = { id: id(30), title_en: 'Lover', title_km: '', image_url: 'https://x/cover.jpg', disc_image_url: 'https://x/disc.jpg', cover_frame: { x: 0.1, y: 0, z: 1.2 }, disc_frame: { x: 0, y: -0.2, z: 1.5 }, price: 9, enabled: true };
+  const r = computeCdQuote(base({ products: [withArt], selection: { kind: 'ready', product_id: withArt.id, copies: 1 } }));
+  assert.ok(r.ok);
+  const cd = r.quote.choices.find(c => c.group_id === 'cd');
+  assert.equal(cd.image_url, 'https://x/cover.jpg');
+  assert.deepEqual(cd.art, { disc_image_url: 'https://x/disc.jpg', cover_frame: { x: 0.1, y: 0, z: 1.2 }, disc_frame: { x: 0, y: -0.2, z: 1.5 } });
+  // a bad stored value never reaches the order
+  const dirty = { ...withArt, disc_image_url: 'http://evil/x.jpg', cover_frame: { x: 'a' }, disc_frame: { x: 50, y: 0, z: 1 } };
+  const r2 = computeCdQuote(base({ products: [dirty], selection: { kind: 'ready', product_id: withArt.id, copies: 1 } }));
+  assert.deepEqual(r2.quote.choices.find(c => c.group_id === 'cd').art, { disc_frame: { x: 3, y: 0, z: 1 } });
+  // an old CD (no art columns at all) and the price are unchanged
+  const plain = computeCdQuote(base({ selection: { kind: 'ready', product_id: P1, copies: 2 } }));
+  assert.ok(plain.ok); assert.equal('art' in plain.quote.choices.find(c => c.group_id === 'cd'), false); assert.equal(plain.quote.subtotal, 9);
+  assert.equal(r.quote.unit_price, 9);   // the pictures never change the price
+});
+
+test('album art: wiring (SQL, admin designer, customer page, server read all agree)', () => {
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const sql = read('supabase/sql/supabase-cd-album-art.sql');
+  for (const col of ['disc_image_url', 'cover_frame', 'disc_frame']) assert.match(sql, new RegExp(`add column if not exists ${col}`));
+  assert.match(sql, /https:\/\//);
+  assert.match(read('supabase/sql/RUN-ORDER.md'), /supabase-cd-album-art\.sql/);
+  const admin = read('src/AdminCd.tsx');
+  assert.match(admin, /function AlbumDesigner/); assert.match(admin, /disc_image_url/); assert.match(admin, /frameForSave/);
+  assert.match(admin, /shape=\{isCover \? 'square' : 'disc'\}/);
+  const art = read('src/albumArt.tsx');
+  assert.match(art, /export function AlbumArt/); assert.match(art, /export function FrameEditor/); assert.match(art, /onPick/);
+  const page = read('src/Cd.tsx');
+  assert.match(page, /from '\.\/albumArt'/); assert.match(page, /discImage=\{p\.disc_image_url/);
+  assert.match(page, /group_id === 'cd'\)\?\.art/);
+  assert.match(read('server/cdShop.js'), /cd_products\?enabled=eq\.true&select=\*/);   // select * keeps ordering working even before the SQL is run
 });

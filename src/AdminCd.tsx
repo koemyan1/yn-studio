@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { AlbumArt, FRAME0, FrameEditor, clampFrame, frameForSave, isMoved, toFrame, useImageAspect } from './albumArt';
+import type { AlbumPart, Frame } from './albumArt';
 import { supabase } from './supabase';
 import { computeCdQuote, tierLabel } from '../shared/cdMath.js';
 import './serviceShop.css';
@@ -145,7 +147,7 @@ export default function AdminCd({ Shell }: { Shell: Shell }) {
               <section className="saPage">
                 <ProductEditor key={'new' + products.length} count={products.length} onSaved={() => { flash(true, 'CD added.'); load(); }} onError={(t: string) => flash(false, t)} />
                 {products.map((p, i) => (
-                  <ProductEditor key={p.id + p.title_en + p.price + p.enabled + p.image_url + p.songs} p={p} i={i} n={products.length} count={products.length}
+                  <ProductEditor key={p.id + p.title_en + p.price + p.enabled + p.image_url + p.songs + (p.disc_image_url || '') + JSON.stringify([p.cover_frame, p.disc_frame])} p={p} i={i} n={products.length} count={products.length}
                     onSaved={() => { flash(true, 'Saved.'); load(); }} onError={(t: string) => flash(false, t)}
                     onMove={async (d: -1 | 1) => { const e = await reorder('cd_products', products, i, d); if (e) flash(false, errText(e)); else load(); }}
                     onDelete={() => confirmDel(`the CD "${p.title_en}"`) && run(supabase.from('cd_products').delete().eq('id', p.id), 'Deleted.')} />
@@ -315,23 +317,90 @@ function NewCover({ count, onAdded, onError }: { count: number; onAdded: () => v
   );
 }
 
+/* ============================================ album designer (ready-made CDs) ============================================ */
+
+/**
+ * The album the way the customer sees it: the sleeve in front, the disc half pulled out behind it.
+ * Click the ALBUM COVER to give it a (square) picture and drag it to fit; click the DISC to put a picture on the disc and drag it to fit the circle.
+ * The preview above is the same component the customer page uses, so what you see here is what the customer gets.
+ */
+export function AlbumDesigner({ cover, disc, coverFrame, discFrame, onCover, onDisc, onCoverFrame, onDiscFrame, onCopyToDisc, onBusy, onError }: {
+  cover: string; disc: string; coverFrame: Frame; discFrame: Frame;
+  onCover: (url: string) => void; onDisc: (url: string) => void; onCoverFrame: (f: Frame) => void; onDiscFrame: (f: Frame) => void;
+  onCopyToDisc: () => void; onBusy: (b: boolean) => void; onError: (t: string) => void;
+}) {
+  const [part, setPart] = useState<AlbumPart>('cover');
+  const [up, setUp] = useState(false);
+  const isCover = part === 'cover';
+  const src = isCover ? cover : disc;
+  const frame = isCover ? coverFrame : discFrame;
+  const aspect = useImageAspect(src || undefined);
+  // a picture that is not square may only be dragged as far as it covers the frame
+  useEffect(() => {
+    if (!src) return;
+    const n = clampFrame(frame, aspect);
+    if (n.x !== frame.x || n.y !== frame.y) (isCover ? onCoverFrame : onDiscFrame)(n);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aspect, src, part]);
+
+  async function pick(f: File | null | undefined) {
+    if (!f) return;
+    setUp(true); onBusy(true);
+    try { const url = await uploadPicture(f); (isCover ? onCover : onDisc)(url); }
+    catch (e) { onError(errText(e) + (/bucket/i.test(errText(e)) ? ' (did you run supabase-cd-service.sql?)' : '')); }
+    setUp(false); onBusy(false);
+  }
+  const btn: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', border: '1.5px solid var(--line,#e9e2f4)', borderRadius: 12, fontWeight: 800, cursor: up ? 'wait' : 'pointer' };
+
+  return (
+    <div className="cdaDesigner">
+      <div className="cdaLeft">
+      <div className="cdaStage">
+        <AlbumArt size="lg" image={cover || undefined} frame={coverFrame} discImage={disc || undefined} discFrame={discFrame} active={part} onPick={setPart} label="Album preview" />
+      </div>
+      <div className="cdaParts" role="tablist" aria-label="Which picture to edit">
+        <button type="button" role="tab" aria-selected={isCover} className={isCover ? 'on' : ''} onClick={() => setPart('cover')}>Album cover{cover ? '' : ' (no picture)'}</button>
+        <button type="button" role="tab" aria-selected={!isCover} className={!isCover ? 'on' : ''} onClick={() => setPart('disc')}>Disc{disc ? '' : ' (no picture)'}</button>
+      </div>
+      <p className="ssHint cdaTip">Click the <b>album cover</b> or the <b>disc</b> in the picture above to choose which one you are editing, add its picture, then drag the picture to fit.</p>
+      </div>
+
+      <div className="cdaRight">
+      <div className="saBtns">
+        <label style={{ cursor: up ? 'wait' : 'pointer' }}>
+          <span style={btn}><ImagePlus size={16} /> {up ? 'Uploading…' : src ? (isCover ? 'Change the cover picture' : 'Change the disc picture') : (isCover ? 'Add the album cover picture' : 'Add the disc picture')}</span>
+          <input hidden type="file" accept="image/*" disabled={up} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+        {!isCover && cover && cover !== disc && <button type="button" onClick={onCopyToDisc}>Use the cover picture on the disc</button>}
+        {src && <button type="button" className="danger" onClick={() => (isCover ? onCover('') : onDisc(''))} aria-label={isCover ? 'Remove the cover picture' : 'Remove the disc picture'}><Trash2 size={16} /> Remove</button>}
+      </div>
+
+      {src ? (
+        <FrameEditor key={part + src} src={src} aspect={aspect} frame={frame} onChange={isCover ? onCoverFrame : onDiscFrame} shape={isCover ? 'square' : 'disc'}
+          title={isCover ? 'Drag the picture to fit the album cover' : 'Drag the picture to fit the disc'}
+          hint={isCover ? 'The square is the album cover.' : 'The circle is the disc (the small circle in the middle is the hole).'} />
+      ) : (
+        <p className="ssHint">{isCover ? 'No cover picture yet. Square pictures fit best; any picture can be dragged and zoomed to fit.' : 'No disc picture: the customer sees a silver disc with the cover picture as a small label. Add a picture to print it on the whole disc.'}</p>
+      )}
+      </div>
+    </div>
+  );
+}
+
 /* ============================================ ready-made CDs ============================================ */
 
-function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove, onDelete }: { p?: any; i?: number; n?: number; count: number; onSaved: () => void; onError: (t: string) => void; onMove?: (d: -1 | 1) => void; onDelete?: () => void }) {
+export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove, onDelete }: { p?: any; i?: number; n?: number; count: number; onSaved: () => void; onError: (t: string) => void; onMove?: (d: -1 | 1) => void; onDelete?: () => void }) {
   const isNew = !p;
   const [d, setD] = useState({
     title_en: p?.title_en || '', title_km: p?.title_km || '', artist: p?.artist || '', desc_en: p?.desc_en || '', desc_km: p?.desc_km || '',
     songs: String(p?.songs ?? 0), tracklist: p?.tracklist || '', price: p ? String(p.price) : '', enabled: p ? !!p.enabled : true, image_url: p?.image_url || '',
+    disc_image_url: p?.disc_image_url || '',
   });
+  const [coverFrame, setCoverFrame] = useState<Frame>(toFrame(p?.cover_frame) || FRAME0);
+  const [discFrame, setDiscFrame] = useState<Frame>(toFrame(p?.disc_frame) || FRAME0);
   const [busy, setBusy] = useState(false);
   const bad = !d.title_en.trim() || !okMoney(d.price) || !(Number.isInteger(Number(d.songs || 0)) && Number(d.songs || 0) >= 0 && Number(d.songs || 0) <= 500);
   const set = (k: string, v: any) => setD(x => ({ ...x, [k]: v }));
-  async function pick(f: File | null | undefined) {
-    if (!f) return;
-    setBusy(true);
-    try { set('image_url', await uploadPicture(f)); } catch (e) { onError(errText(e) + (/bucket/i.test(errText(e)) ? ' (did you run supabase-cd-service.sql?)' : '')); }
-    setBusy(false);
-  }
   async function save() {
     if (bad || busy) return;
     setBusy(true);
@@ -340,20 +409,20 @@ function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove, onDel
       desc_en: d.desc_en.trim().slice(0, 500), desc_km: d.desc_km.trim().slice(0, 500), songs: Math.trunc(numberOr(d.songs, 0)),
       tracklist: d.tracklist.trim().slice(0, 6000), price: numberOr(d.price, 0), enabled: d.enabled, image_url: d.image_url,
     };
+    const artUsed = !!d.disc_image_url || isMoved(coverFrame) || isMoved(discFrame);
+    if (artUsed || (p && 'disc_image_url' in p)) Object.assign(row, { disc_image_url: d.disc_image_url, cover_frame: frameForSave(coverFrame), disc_frame: frameForSave(discFrame) });
     const r = p ? await supabase.from('cd_products').update(row).eq('id', p.id) : await supabase.from('cd_products').insert({ ...row, sort_order: (count + 1) * 10 });
     setBusy(false);
-    if (r.error) { onError(errText(r.error) + (/cd_products/i.test(errText(r.error)) ? ' (did you run supabase-cd-service.sql?)' : '')); return; }
+    if (r.error) { onError(errText(r.error) + (/disc_image_url|cover_frame|disc_frame/i.test(errText(r.error)) ? ' (run supabase-cd-album-art.sql once in Supabase, then try again)' : /cd_products/i.test(errText(r.error)) ? ' (did you run supabase-cd-service.sql?)' : '')); return; }
     onSaved();
   }
   const form = (
     <>
-      <div className="cdaRowTop">
-        {d.image_url ? <img className="cdaThumb" src={d.image_url} alt="" /> : <span className="cdaThumb" aria-hidden="true" />}
-        <label className="saBtns" style={{ cursor: busy ? 'wait' : 'pointer' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', border: '1.5px solid var(--line,#e9e2f4)', borderRadius: 12, fontWeight: 800 }}><ImagePlus size={16} /> {busy ? 'Uploading…' : d.image_url ? 'Change picture' : 'Add the CD picture'}</span>
-          <input hidden type="file" accept="image/*" disabled={busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-        </label>
-      </div>
+      <AlbumDesigner cover={d.image_url} disc={d.disc_image_url} coverFrame={coverFrame} discFrame={discFrame}
+        onCover={(url) => { setD(x => ({ ...x, image_url: url })); setCoverFrame(FRAME0); }} onDisc={(url) => { setD(x => ({ ...x, disc_image_url: url })); setDiscFrame(FRAME0); }}
+        onCoverFrame={setCoverFrame} onDiscFrame={setDiscFrame}
+        onCopyToDisc={() => { setD(x => ({ ...x, disc_image_url: x.image_url })); setDiscFrame(coverFrame); }}
+        onBusy={setBusy} onError={onError} />
       <div className="saRow">
         <Field label="Title (English)"><input value={d.title_en} maxLength={120} onChange={e => set('title_en', e.target.value)} /></Field>
         <Field label="Title (Khmer)"><input value={d.title_km} maxLength={120} onChange={e => set('title_km', e.target.value)} /></Field>

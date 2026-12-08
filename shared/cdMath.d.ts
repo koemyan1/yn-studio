@@ -16,7 +16,12 @@ export type CdCover = { id: string; name_en: string; name_km: string; image_url:
 export type CdProduct = {
   id: string; title_en: string; title_km: string; artist: string; desc_en: string; desc_km: string; image_url: string;
   songs: number; tracklist: string; price: number; enabled?: boolean; sort_order?: number;
+  /** The disc's own picture and where the admin dragged each picture to (album cover / disc). Optional: older CDs have none. */
+  disc_image_url?: string; cover_frame?: CdFrame | null; disc_frame?: CdFrame | null;
 };
+export type CdFrame = { x: number; y: number; z: number };
+export function cleanFrame(f: any): CdFrame | null;
+export function cleanArtUrl(u: any): string;
 export type CdSelection = {
   kind: 'ready' | 'custom'; product_id?: string; tier_id?: string;
   cover?: { mode: 'plain' | 'gallery' | 'upload'; cover_id?: string }; copies?: number;

@@ -15,7 +15,7 @@ set the number of copies, choose pick-up or delivery, and pay with **Bakong KHQR
   The service is ON by default with example prices (16 songs, 30 songs): change them to your real prices. You can still switch it off here. A table shows what one custom CD costs for every song choice.
 - **Song choices**: add as many as you like (16 songs, 30 songs, 50 ...) with a price each. This price is added to the base price per CD.
 - **Cover gallery**: upload pictures customers can put on the disc; each can have an extra price.
-- **Ready-made CDs**: title, artist, picture, number of songs, song list, price.
+- **Ready-made CDs**: title, artist, number of songs, song list, price, and the **album pictures**. The album designer shows the CD like a record in a shop (the album sleeve in front, the disc half pulled out behind it). **Click the album cover** to add its square picture, **click the disc** to print a picture on the disc, then **drag and zoom** each picture to fit (the cover is a square, the disc is a circle with a hole). The preview is exactly what the customer sees. No disc picture = a silver disc with the cover as a small label. **Run `supabase-cd-album-art.sql` once** (row 47l of `RUN-ORDER.md`) to save the disc picture and the framing; without it the CD keeps one picture as before.
 
 Price of one custom CD = blank CD and burning + song choice + cover. Then x number of copies, plus delivery (Settings -> delivery).
 

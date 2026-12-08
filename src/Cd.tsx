@@ -11,6 +11,8 @@ import { loc, svcNo, useOrderLive, waiting } from './ServiceOrder';
 import type { Api, MyOrder, PayProps } from './ServiceOrder';
 import { CdPaidScreen, CdPayOrder, PayMethodPicker, payServiceWithWallet, resolveMethod, useWalletUsd, walletCovers } from './CdPay';
 import type { PayMethod, WalletPaid } from './CdPay';
+import { AlbumArt, FRAME0, FrameEditor, clampFrame, isMoved, round3, toFrame, useImageAspect } from './albumArt';
+import type { Frame } from './albumArt';
 import './serviceShop.css';
 import './cd.css';
 
@@ -231,33 +233,8 @@ function DiscArt({ image, label, spin }: { image?: string; label?: string; spin?
 }
 
 
-/* ============================================ the album: a sleeve with the disc sliding out of it ============================================ */
+/* ============================================ the album (see src/albumArt.tsx) ============================================ */
 
-/** Where the picture sits: x / y = how far it was dragged (as a fraction of the picture box), z = zoom (1 = the picture just fills the box). */
-type Frame = { x: number; y: number; z: number };
-const FRAME0: Frame = { x: 0, y: 0, z: 1 };
-const frameCss = (f?: Frame): React.CSSProperties | undefined => f ? { transform: `translate(${f.x * 100}%, ${f.y * 100}%) scale(${f.z})` } : undefined;
-const isMoved = (f: Frame) => f.x !== 0 || f.y !== 0 || f.z !== 1;
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
-/** The picture may never be dragged so far that an empty edge shows inside the frame. `a` = picture width / height. */
-function clampFrame(f: Frame, a: number): Frame {
-  const cw = a >= 1 ? a : 1, ch = a >= 1 ? 1 : 1 / a;
-  const mx = Math.max(0, (cw * f.z - 1) / 2), my = Math.max(0, (ch * f.z - 1) / 2);
-  return { z: f.z, x: Math.min(mx, Math.max(-mx, f.x)), y: Math.min(my, Math.max(-my, f.y)) };
-}
-function useImageAspect(src?: string) {
-  const [a, setA] = useState(1);
-  useEffect(() => {
-    setA(1);
-    if (!src) return;
-    let live = true;
-    const i = new Image();
-    i.onload = () => { if (live && i.naturalWidth && i.naturalHeight) setA(i.naturalWidth / i.naturalHeight); };
-    i.src = src;
-    return () => { live = false; };
-  }, [src]);
-  return a;
-}
 /** Cuts the square the customer framed out of their picture (the file the admin prints from). */
 async function cropSquare(src: string, f: Frame): Promise<Blob> {
   const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('image')); i.src = src; });
@@ -271,68 +248,6 @@ async function cropSquare(src: string, f: Frame): Promise<Blob> {
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, (0.5 + f.x) * OUT - dw / 2, (0.5 + f.y) * OUT - dh / 2, dw, dh);
   return new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('blob'))), 'image/jpeg', 0.92));
-}
-
-/**
- * The CD the way it sits in a shop: the album sleeve in front, the disc half pulled out behind it.
- * `discPrint` = the picture is printed on the whole disc (custom CD); otherwise the disc is silver with a small label.
- */
-function AlbumArt({ image, discPrint, frame, spin, size = 'md', label }: { image?: string; discPrint?: boolean; frame?: Frame; spin?: boolean; size?: 'sm' | 'md' | 'lg'; label?: string }) {
-  return (
-    <div className={'cdAlbum ' + size + (spin ? ' spin' : '')} role="img" aria-label={label || tr('CD', 'ស៊ីឌី')}>
-      <div className="cdAlbDisc" aria-hidden="true">
-        <div className={'cdD2' + (image && discPrint ? ' pic' : '')}>
-          {image && discPrint && <img src={image} alt="" draggable={false} style={frameCss(frame)} />}
-          {image && !discPrint && <span className="cdD2Label"><img src={image} alt="" draggable={false} /></span>}
-        </div>
-        <i className="cdD2Hole" />
-        <b className="cdD2Shine" />
-      </div>
-      <div className="cdSleeve" aria-hidden="true">
-        {image ? <img src={image} alt="" draggable={false} style={frameCss(frame)} /> : <span className="cdSleevePlain"><Disc /></span>}
-        <b className="cdSleeveGloss" />
-      </div>
-    </div>
-  );
-}
-
-/** Drag the picture, zoom it: the album above updates live. The circle shows what lands on the disc. */
-function FrameEditor({ src, aspect, frame, onChange }: { src: string; aspect: number; frame: Frame; onChange: (f: Frame) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const set = (f: Frame) => onChange(clampFrame(f, aspect));
-  return (
-    <div className="cdFrame">
-      <span className="ssLabel">{tr('Drag your picture to place it', 'អូសរូបភាពរបស់អ្នកដើម្បីរៀបចំ')}</span>
-      <div ref={box} className="cdFrameBox" tabIndex={0} role="group" aria-label={tr('Move the picture with your finger or the arrow keys', 'រំកិលរូបភាពដោយម្រាមដៃ ឬគ្រាប់ចុចព្រួញ')}
-        onPointerDown={e => { drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } }}
-        onPointerMove={e => {
-          const d = drag.current, el = box.current;
-          if (!d || d.id !== e.pointerId || !el) return;
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) return;
-          set({ ...frame, x: frame.x + (e.clientX - d.x) / r.width, y: frame.y + (e.clientY - d.y) / r.height });
-          drag.current = { id: d.id, x: e.clientX, y: e.clientY };
-        }}
-        onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
-        onKeyDown={e => {
-          const s = 0.02;
-          const d = e.key === 'ArrowLeft' ? [-s, 0] : e.key === 'ArrowRight' ? [s, 0] : e.key === 'ArrowUp' ? [0, -s] : e.key === 'ArrowDown' ? [0, s] : null;
-          if (d) { e.preventDefault(); set({ ...frame, x: frame.x + d[0], y: frame.y + d[1] }); }
-        }}>
-        <img src={src} alt="" draggable={false} style={frameCss(frame)} />
-        <span className="cdFrameGuide" aria-hidden="true" />
-        <span className="cdFrameHint" aria-hidden="true">{tr('Drag', 'អូស')}</span>
-      </div>
-      <div className="cdFrameBar">
-        <button type="button" aria-label={tr('Zoom out', 'បង្រួម')} onClick={() => set({ ...frame, z: Math.max(1, round3(frame.z - 0.1)) })} disabled={frame.z <= 1}><Minus /></button>
-        <input type="range" min={1} max={3} step={0.01} value={frame.z} aria-label={tr('Zoom', 'ពង្រីក')} onChange={e => set({ ...frame, z: Number(e.target.value) })} />
-        <button type="button" aria-label={tr('Zoom in', 'ពង្រីក')} onClick={() => set({ ...frame, z: Math.min(3, round3(frame.z + 0.1)) })} disabled={frame.z >= 3}><Plus /></button>
-        <button type="button" className="ssLinkBtn" onClick={() => onChange(FRAME0)} disabled={!isMoved(frame)}>{tr('Reset', 'កំណត់ឡើងវិញ')}</button>
-      </div>
-      <small className="ssHint">{tr('The circle is the disc. The album cover shows the same picture.', 'រង្វង់គឺឌីស។ គម្របអាល់ប៊ុមបង្ហាញរូបភាពដូចគ្នា។')}</small>
-    </div>
-  );
 }
 
 /* ============================================ the order sheet ============================================ */
@@ -577,7 +492,7 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
 
         {/* preview of the disc (custom) or the CD (ready-made) */}
         <div className="cdHero">
-          <AlbumArt key={(coverPreview || 'plain') + (custom ? coverMode : '')} spin size="lg" image={coverPreview} discPrint={custom && coverMode !== 'plain'} frame={custom ? frame : undefined} label={custom ? tr('Your album', 'អាល់ប៊ុមរបស់អ្នក') : loc(product!.title_en, product!.title_km)} />
+          <AlbumArt key={(coverPreview || 'plain') + (custom ? coverMode : '') + (product?.disc_image_url || '')} spin size="lg" image={coverPreview} discPrint={custom && coverMode !== 'plain'} frame={custom ? frame : toFrame(product?.cover_frame)} discImage={product?.disc_image_url || undefined} discFrame={toFrame(product?.disc_frame)} label={custom ? tr('Your album', 'អាល់ប៊ុមរបស់អ្នក') : loc(product!.title_en, product!.title_km)} />
           <div className="cdHeroText">
             {custom ? <b>{albumTitle.trim() || tr('Your album', 'អាល់ប៊ុមរបស់អ្នក')}</b> : <b>{loc(product!.title_en, product!.title_km)}</b>}
             {product?.artist && <span>{product.artist}</span>}
@@ -815,6 +730,8 @@ function cdStepIcon(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
 function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) {
   const image: string | undefined = o.choices.map(x => x?.image_url).find(u => typeof u === 'string' && u.startsWith('https://'));
   const printed = /picture/i.test(o.price_label || '');
+  const art = o.choices.find(x => x?.group_id === 'cd')?.art;          // a ready-made CD: the disc picture and the framing the admin chose, frozen on the order
+  const artDisc: string | undefined = typeof art?.disc_image_url === 'string' && art.disc_image_url.startsWith('https://') ? art.disc_image_url : undefined;
   const at = Math.max(0, CD_STEPS.indexOf(o.status as any));
   const cancelled = o.status === 'cancelled';
   const unpaid = o.status === 'awaiting_payment';
@@ -830,7 +747,7 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
       <div className="cdTicketHero">
         <span className="cdTicketChip"><i aria-hidden="true" />{chip}</span>
         <span className="cdTicketNo">{svcNo(o.id)}</span>
-        <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} label={o.price_label} /></div>
+        <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} frame={toFrame(art?.cover_frame)} discImage={artDisc} discFrame={toFrame(art?.disc_frame)} label={o.price_label} /></div>
       </div>
       <div className="cdTicketBody">
         <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
@@ -910,7 +827,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
             {showReady && data.products.map(p => (
               <li key={p.id}>
                 <button type="button" className="cdProduct" disabled={!canPay} onClick={() => setSheet({ kind: 'ready', product: p })}>
-                  <AlbumArt size="sm" spin image={p.image_url || undefined} label={loc(p.title_en, p.title_km)} />
+                  <AlbumArt size="sm" spin image={p.image_url || undefined} frame={toFrame(p.cover_frame)} discImage={p.disc_image_url || undefined} discFrame={toFrame(p.disc_frame)} label={loc(p.title_en, p.title_km)} />
                   <b>{loc(p.title_en, p.title_km)}</b>
                   {p.artist && <small>{p.artist}</small>}
                   <span className="cdPrice">{money(p.price)}</span>
