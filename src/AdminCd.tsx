@@ -392,7 +392,7 @@ export function AlbumDesigner({ cover, disc, coverFrame, discFrame, onCover, onD
 export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove, onDelete }: { p?: any; i?: number; n?: number; count: number; onSaved: () => void; onError: (t: string) => void; onMove?: (d: -1 | 1) => void; onDelete?: () => void }) {
   const isNew = !p;
   const [d, setD] = useState({
-    title_en: p?.title_en || '', title_km: p?.title_km || '', artist: p?.artist || '', desc_en: p?.desc_en || '', desc_km: p?.desc_km || '',
+    title_en: p?.title_en || '', title_km: p?.title_km || '', artist: p?.artist || '',
     songs: String(p?.songs ?? 0), tracklist: p?.tracklist || '', price: p ? String(p.price) : '', enabled: p ? !!p.enabled : true, image_url: p?.image_url || '',
     disc_image_url: p?.disc_image_url || '',
   });
@@ -406,7 +406,7 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
     setBusy(true);
     const row = {
       title_en: d.title_en.trim().slice(0, 120), title_km: d.title_km.trim().slice(0, 120), artist: d.artist.trim().slice(0, 120),
-      desc_en: d.desc_en.trim().slice(0, 500), desc_km: d.desc_km.trim().slice(0, 500), songs: Math.trunc(numberOr(d.songs, 0)),
+      songs: Math.trunc(numberOr(d.songs, 0)),
       tracklist: d.tracklist.trim().slice(0, 6000), price: numberOr(d.price, 0), enabled: d.enabled, image_url: d.image_url,
     };
     const artUsed = !!d.disc_image_url || isMoved(coverFrame) || isMoved(discFrame);
@@ -429,10 +429,6 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
         <Field label="Artist / singer"><input value={d.artist} maxLength={120} onChange={e => set('artist', e.target.value)} /></Field>
         <Field label="Price per CD ($)"><input type="number" min={0} max={10000} step="0.01" inputMode="decimal" value={d.price} onChange={e => set('price', e.target.value)} /></Field>
         <Field label="Number of songs"><input type="number" min={0} max={500} step="1" inputMode="numeric" value={d.songs} onChange={e => set('songs', e.target.value)} /></Field>
-      </div>
-      <div className="saRow">
-        <Field label="Description (English)"><textarea rows={2} maxLength={500} value={d.desc_en} onChange={e => set('desc_en', e.target.value)} /></Field>
-        <Field label="Description (Khmer)"><textarea rows={2} maxLength={500} value={d.desc_km} onChange={e => set('desc_km', e.target.value)} /></Field>
       </div>
       <Field label="Song list (one song per line, optional)"><textarea rows={4} maxLength={6000} value={d.tracklist} onChange={e => set('tracklist', e.target.value)} /></Field>
       <div className="saBtns">

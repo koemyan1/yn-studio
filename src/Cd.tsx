@@ -501,7 +501,6 @@ export function CdSheet({ data, mode, api, PayModal, bakongOn, onClose, onChange
           </div>
         </div>
 
-        {product && (product.desc_en || product.desc_km) && <p className="ssHint">{loc(product.desc_en, product.desc_km)}</p>}
         {product && product.tracklist.trim() && (
           <details className="cdTracks">
             <summary><Music />{tr('Songs on this CD', 'បទចម្រៀងក្នុងស៊ីឌីនេះ')}</summary>
