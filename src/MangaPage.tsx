@@ -53,7 +53,7 @@ export default function MangaPage({ Top, Nav }: Chrome) {
               <div className="mgDone">
                 <div className="mgStage" aria-hidden="true">
                   <svg className="mgBurst" viewBox="-100 -100 200 200"><polygon points={Array.from({ length: 24 }, (_, k) => { const a = (k * Math.PI) / 12, r = k % 2 ? 62 : 96; return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`; }).join(' ')} /></svg>
-                  <img className="mgFly" src={pick.cover_url} alt="" />
+                  {pick.cover_url ? <img className="mgFly" src={pick.cover_url} alt="" /> : null}
                   {Array.from({ length: 18 }, (_, k) => <i key={k} className="mgConf" style={{ ['--a' as any]: (k * 20) + 'deg', ['--c' as any]: ['#e5007d', '#f2b705', '#00a3d9', '#16a34a'][k % 4], ['--d' as any]: (0.55 + (k % 5) * 0.06) + 's' }} />)}
                 </div>
                 <h3 className="mgSugoi"><Check size={22} /> {tr('Ordered!', 'កុម្ម៉ង់រួចហើយ!')}</h3>
@@ -63,7 +63,7 @@ export default function MangaPage({ Top, Nav }: Chrome) {
             ) : (
               <div style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                  <img className="mgCover" style={{ width: 90 }} src={pick.cover_url} alt={`${pick.title} vol ${pick.vol_no}`} />
+                  {pick.cover_url ? <img className="mgCover" style={{ width: 90 }} src={pick.cover_url} alt={`${pick.title} vol ${pick.vol_no}`} /> : null}
                   <div><b>{pick.title}</b><div>Vol {pick.vol_no}</div><small>{pick.pages} {tr('pages', 'ទំព័រ')}</small><div className="mgPrice">{riel(pick.price)}</div></div>
                 </div>
                 <label>{tr('Phone / Telegram (optional)', 'លេខទូរស័ព្ទ / តេឡេក្រាម (ស្រេចចិត្ត)')}<input value={contact} maxLength={80} onChange={e => setContact(e.target.value)} /></label>

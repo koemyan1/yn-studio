@@ -36,11 +36,11 @@ drop policy if exists manga_volumes_admin on public.manga_volumes;
 create policy manga_series_admin on public.manga_series for all using (public.manga_is_admin()) with check (public.manga_is_admin());
 create policy manga_volumes_admin on public.manga_volumes for all using (public.manga_is_admin()) with check (public.manga_is_admin());
 
--- What customers see: no pdf_path, only volumes that have a cover picture and a page count, are on, and whose manga is on.
+-- What customers see: no pdf_path. Every volume that is on, whose manga is on, is listed - even with no picture or no pages yet (the shop shows a plain box / no price).
 create or replace view public.manga_catalog as
   select v.id as volume_id, s.id as series_id, s.title, s.author, s.sort_order, v.vol_no, v.cover_url, v.pages, v.price
   from public.manga_volumes v join public.manga_series s on s.id = v.series_id
-  where v.enabled and s.enabled and v.cover_url <> '' and v.pages > 0;
+  where v.enabled and s.enabled;
 grant select on public.manga_catalog to anon, authenticated;
 
 -- Cover pictures: public (the app shrinks them to about 900 px, well under 5 MB). manga-pdfs: private, admin only, no longer used by the app.
@@ -51,7 +51,7 @@ create policy manga_files_admin on storage.objects for all
   using (bucket_id in ('manga-covers', 'manga-pdfs') and public.manga_is_admin())
   with check (bucket_id in ('manga-covers', 'manga-pdfs') and public.manga_is_admin());
 
--- Starter manga (finished series, every volume). Volumes stay hidden from customers until the admin adds a cover picture and the pages. Safe to run again.
+-- Starter manga (finished series, every volume). Volumes show to customers right away; the admin adds the cover picture and the pages after. Safe to run again.
 with seed(title, author, sort_order, vols) as (values
   ('Death Note', 'Tsugumi Ohba / Takeshi Obata', 0, 12),
   ('Naruto', 'Masashi Kishimoto', 1, 72),

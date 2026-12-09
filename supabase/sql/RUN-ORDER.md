@@ -121,6 +121,18 @@ Legend for the *Why here* column: **stated** = the file's own header says so; **
 | 47d | `supabase-review-photos-gallery.sql` | NEW: up to 3 photos per review + "Customer photos" strip; needs `supabase-product-reviews.sql` first; adds `extra_photo_urls` and `set_review_extra_photos()`, limits the public `review-photos` bucket to images (8 MB) |
 | 47e | `supabase-wedding.sql` | NEW: wedding invitation (`/wedding`) tables `rsvps` + `wishes` and the Admin -> Wedding page: guests can only add; only admins read RSVPs or delete; needs the baseline `profiles` table |
 
+### Additional feature scripts present in this folder
+
+These scripts are included in the repository but are not part of the numbered sequence above. Follow each file's own prerequisite comments before running it; do not run them blindly as a batch.
+
+| File | Prerequisite / note |
+|---|---|
+| `supabase-manga.sql` | Manga catalogue and cover storage; requires the existing `profiles` table and admin-role convention described in the script. |
+| `supabase-wedding-invitations.sql` | Public-link wedding invitation builder; review its own comments and existing invitation schema before running alongside `supabase-wedding.sql`. |
+| `supabase-wedding-invites.sql` | Explicitly says to run after `supabase-wedding.sql`. |
+| `supabase-yn-core.sql` | Explicitly says to run after `supabase-security-hardening.sql`; test on a copy first. |
+| `supabase-yn-core-owner.sql` | Explicitly says to run after `supabase-security-hardening.sql` and `supabase-yn-core.sql`. |
+
 ## 8. Security (last; redefines pay_order_with_wallet)
 
 | # | File | Why here |

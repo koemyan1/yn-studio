@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Eye, EyeOff, ImagePlus, Images, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { supabase } from './supabase';
 import { prepareCover } from './mangaCover';
@@ -190,12 +190,12 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
 }
 
 function VolCard({ v, s, busy, onUpload, onPages, onPatch, onDelete }: { v: Vol; s: Series; busy: boolean; onUpload: (f: File | null) => void; onPages: (t: string) => void; onPatch: (p: Partial<Vol>) => void; onDelete: () => void }) {
-  const has = !!v.cover_url, ready = has && v.pages > 0;
+  const has = !!v.cover_url, ready = has && v.pages > 0;   // ready = complete; volumes are listed to customers even before that
   const auto = volumePrice(v.pages);
   return (
     <div className={'mgVol' + (ready ? '' : ' empty')}>
       {has ? <img src={v.cover_url} alt={`${s.title} vol ${v.vol_no}`} loading="lazy" /> : <div className="mgPlaceholder">No picture yet</div>}
-      <b>Vol {v.vol_no}{ready ? '' : ' · not shown yet'}</b>
+      <b>Vol {v.vol_no}{ready ? '' : has ? ' · add pages' : ' · add picture'}</b>
       <label className="secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', justifyContent: 'center', cursor: busy ? 'default' : 'pointer', padding: '5px 8px', fontSize: 12, border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><ImagePlus size={13} />{has ? 'Change picture' : 'Add picture'}
         <input hidden type="file" accept="image/*" disabled={busy} onChange={e => { onUpload(e.target.files?.[0] || null); e.target.value = ''; }} /></label>
       <label style={{ fontSize: 12, margin: 0 }}>Pages
@@ -205,8 +205,8 @@ function VolCard({ v, s, busy, onUpload, onPages, onPatch, onDelete }: { v: Vol;
           <input type="number" min={0} step={500} defaultValue={v.price} key={'r' + v.price} disabled={busy} onBlur={e => { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); if (n !== v.price) onPatch({ price: n }); }} /></label>
       )}
       <div className="mgRow">
-        {ready && <button className="secondary" onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}</button>}
-        {ready && !v.enabled && <small>Hidden</small>}
+        <button className="secondary" onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}</button>
+        {!v.enabled && <small>Hidden</small>}
         <button className="icon danger" onClick={onDelete} aria-label="Delete volume"><Trash2 size={13} /></button>
       </div>
     </div>
