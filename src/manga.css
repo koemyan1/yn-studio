@@ -1,0 +1,20 @@
+.mgTop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px}
+.mgSeries{border:1px solid var(--line,#ddd);border-radius:8px;margin-bottom:10px;background:#fff}
+.mgSeries>header{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;cursor:pointer}
+.mgSeries>header small{display:block;opacity:.7}
+.mgSeries.off{opacity:.6}
+.mgBody{padding:0 12px 12px}
+.mgVols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px}
+.mgVol{border:1px solid var(--line,#ddd);border-radius:8px;padding:8px;display:grid;gap:6px;align-content:start;background:#fff}
+.mgVol.empty{border-style:dashed;background:transparent}
+.mgVol img,.mgCover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:4px;background:#eee;display:block}
+.mgVol .mgRow{display:flex;gap:4px;flex-wrap:wrap}
+.mgVol .mgRow button{padding:5px 8px;font-size:12px}
+.mgVol input[type=number]{width:100%}
+.mgPlaceholder{aspect-ratio:2/3;border-radius:4px;background:#f1f1f1;display:grid;place-items:center;font-size:12px;opacity:.7}
+.mgShopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.mgCard{display:grid;gap:6px;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}
+.mgCard b{font-size:14px;line-height:1.25}
+.mgCard small{opacity:.7}
+.mgPrice{font-weight:700}
+.mgBack{margin-bottom:12px}

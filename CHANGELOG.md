@@ -2,6 +2,11 @@
 
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
+## Unreleased: manga copy service
+- **Customers:** new manga catalog showing only the cover, the page count and the price of each volume. **Admin, Manga:** add manga and volumes, upload each volume's PDF (or many at once, volume number read from the file name); pages, cover and price are made from the PDF. Admins can open and download every PDF; customers never can (private bucket + a view without file names). "Add popular manga" adds 16 finished series with all their volumes.
+- **Price:** 50 riel per page rounded to the nearest 1000, plus 3000 for the cover (186 pages = 9000 + 3000 = 12,000 riel).
+- SQL: `supabase/sql/supabase-manga.sql`. New package: `pdfjs-dist`. Setup: [`docs/setup/MANGA-SETUP.md`](docs/setup/MANGA-SETUP.md). Tests: `tests/manga.test.mjs`.
+
 ## Unreleased: book covers, download a whole order as ONE PDF
 - **Admin, Book covers, Orders:** every order card has a new **Download PDF** button (it shows the page count). It saves all the sheets of the order in a single PDF: one A4 landscape page per sheet with two A5 covers side by side, exactly the sheets you already see in "Preview & save". An order of 12 covers = a 6-page PDF; an order with several designs lists them design after design (each design's covers are paired separately, so an odd count leaves one empty slot on that design's last page). The file is named like the order, for example `BC-1A2B3C - Sok Dara.pdf`. When the sheet pictures are already prepared on the card the PDF is made instantly, otherwise it draws them first (progress shown on the button).
 - Technical: new `shared/pdfWriter.js` (tiny PDF writer, no library; page size A4 portrait or landscape) used by `src/pdfSave.ts`; `downloadOrderPdf` / `downloadSheetsPdf` in `src/bookCoverSheet.tsx`. The old unused writer only made portrait pages, which would have stretched the landscape sheets. No SQL, no new packages. Tests: `tests/book-cover.test.mjs`.

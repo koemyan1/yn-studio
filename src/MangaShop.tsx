@@ -1,0 +1,75 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Search } from 'lucide-react';
+import { supabase } from './supabase';
+import './manga.css';
+
+/* Services -> Manga copy (customer side). Customers see ONLY the cover, the number of pages and the price.
+   They read the `manga_catalog` view, which has no PDF file name in it; the PDFs sit in a private bucket (supabase-manga.sql).
+   `onPick` is where the order / payment step plugs in (it gets the chosen volume). */
+
+export type MangaVol = { volume_id: string; series_id: string; title: string; author: string; vol_no: number; cover_url: string; pages: number; price: number };
+
+const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
+
+export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
+  const [rows, setRows] = useState<MangaVol[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [q, setQ] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.from('manga_catalog').select('*').order('sort_order').order('title').order('vol_no').then((r: any) => {
+      if (r.error) setErr(r.error.message); else setRows((r.data as MangaVol[]) || []);
+      setLoading(false);
+    });
+  }, []);
+
+  const groups = useMemo(() => {
+    const m = new Map<string, MangaVol[]>();
+    rows.forEach(r => m.set(r.series_id, [...(m.get(r.series_id) || []), r]));
+    return [...m.values()];
+  }, [rows]);
+  const shown = groups.filter(g => g[0].title.toLowerCase().includes(q.trim().toLowerCase()));
+  const current = openId ? groups.find(g => g[0].series_id === openId) : null;
+
+  if (loading) return <p className="muted">Loading…</p>;
+  if (err) return <p className="notice">{err}</p>;
+
+  if (current) {
+    return (
+      <section>
+        <button className="secondary mgBack" onClick={() => setOpenId(null)}><ArrowLeft size={16} />All manga</button>
+        <h2 style={{ margin: '0 0 12px' }}>{current[0].title}</h2>
+        <div className="mgShopGrid">
+          {current.map(v => (
+            <button key={v.volume_id} className="mgCard" onClick={() => onPick?.(v)} disabled={!onPick} style={{ cursor: onPick ? 'pointer' : 'default' }}>
+              <img className="mgCover" src={v.cover_url} alt={`${v.title} vol ${v.vol_no}`} loading="lazy" draggable={false} />
+              <b>Vol {v.vol_no}</b>
+              <small>{v.pages} pages</small>
+              <span className="mgPrice">{riel(v.price)}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 14px' }}><Search size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search manga" aria-label="Search manga" /></label>
+      <div className="mgShopGrid">
+        {shown.map(g => (
+          <button key={g[0].series_id} className="mgCard" onClick={() => setOpenId(g[0].series_id)}>
+            <img className="mgCover" src={g[0].cover_url} alt={g[0].title} loading="lazy" draggable={false} />
+            <b>{g[0].title}</b>
+            <small>{g.length} volume{g.length === 1 ? '' : 's'}</small>
+          </button>
+        ))}
+      </div>
+      {!shown.length && <p className="muted">{rows.length ? 'No manga found.' : 'No manga yet.'}</p>}
+    </section>
+  );
+}
+
+export default MangaShop;
