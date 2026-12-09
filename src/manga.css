@@ -44,3 +44,35 @@
 @keyframes mgConf{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(0)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-130px) rotate(360deg)}}
 @keyframes mgPop{0%{opacity:0;transform:scale(.3)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.mgBurst,.mgFly,.mgConf,.mgSugoi{animation:none}.mgConf{display:none}}
+
+/* Full-screen bulk cover upload experience (admin only). */
+.mgUploadShade{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:18px;background:rgba(12,8,25,.78);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);animation:mgShadeIn .25s ease both;overflow-y:auto}
+.mgUploadModal{position:relative;isolation:isolate;overflow:hidden;width:min(540px,100%);max-height:min(90dvh,850px);overflow-y:auto;border:1px solid rgba(210,190,255,.25);border-radius:26px;padding:30px 30px 22px;text-align:center;color:#f8f3ff;background:linear-gradient(145deg,rgba(42,29,68,.97),rgba(21,16,39,.98));box-shadow:0 30px 100px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.12)}
+.mgUploadGlow{position:absolute;z-index:-1;width:330px;height:240px;left:50%;top:-160px;transform:translateX(-50%);border-radius:50%;background:#a66cff;filter:blur(85px);opacity:.42;pointer-events:none}
+.mgUploadFloaters{height:54px;display:flex;justify-content:center;align-items:center;gap:13px;margin:0 auto 8px}
+.mgUploadFloaters img{width:34px;height:48px;object-fit:cover;border-radius:4px;border:1px solid rgba(226,208,255,.65);box-shadow:0 6px 20px rgba(174,119,255,.22);animation:mgFloat 2.8s ease-in-out infinite;animation-delay:calc(var(--float-index)*-.37s)}
+.mgUploadFloaters img:nth-child(2n){transform:translateY(7px) rotate(5deg)}
+.mgUploadEyebrow{font-size:9px;letter-spacing:.23em;color:#c7a7ff;font-weight:800;margin:10px 0 7px}
+.mgUploadModal h2{font-size:clamp(20px,4vw,25px);margin:0 0 13px;font-weight:750;letter-spacing:-.025em}
+.mgUploadIcon{height:27px;color:#d5b9ff;font-size:21px;display:flex;justify-content:center;gap:24px;align-items:center;animation:mgSparkle 2s ease-in-out infinite}
+.mgUploadIcon span:nth-child(2){font-size:27px;color:#a87aff}
+.mgUploadPercent{font-size:clamp(48px,12vw,64px);font-weight:800;line-height:1.1;letter-spacing:-.06em;color:#e5d4ff;text-shadow:0 0 28px rgba(179,128,255,.35);font-variant-numeric:tabular-nums}
+.mgUploadPercent small{font-size:.38em;vertical-align:top;margin-left:3px;color:#b99bfa}
+.mgUploadTrack{height:9px;margin:17px 0 10px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
+.mgUploadTrack span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8d5bdf,#d5b7ff);box-shadow:0 0 18px #b78aff;transition:width .35s ease}
+.mgUploadCount{font-size:13px;color:#c7bbd9;margin:0 0 20px}.mgUploadCount b{color:#fff}
+.mgUploadCurrent{display:flex;align-items:center;justify-content:center;gap:12px;padding:13px;border:1px solid rgba(207,180,255,.16);border-radius:13px;background:rgba(255,255,255,.055);text-align:left}
+.mgUploadCurrent div{display:grid;gap:3px}.mgUploadCurrent small{font-size:11px;color:#b9a9ce}.mgUploadCurrent b{font-size:14px;color:#f4eaff}
+.mgUploadSpinner{width:21px;height:21px;flex:none;border:2px solid rgba(202,170,255,.25);border-top-color:#d6baff;border-radius:50%;animation:mgSpin .8s linear infinite}
+.mgUploadFilename{margin:10px 0 0;color:#c7b4e4;font-size:11px;overflow-wrap:anywhere;max-height:34px;overflow:hidden}
+.mgUploadFoot{display:flex;justify-content:space-between;color:#bcaed0;font-size:11px;margin-top:12px}
+.mgUploadWarning{font-size:11px;color:#e1d4f2;margin:15px 0 0}
+.mgUploadFileList{display:grid;gap:5px;margin-top:17px;text-align:left;max-height:125px;overflow-y:auto;padding-right:3px}
+.mgUploadFile{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;padding:5px 7px;border-radius:8px;background:rgba(255,255,255,.045);font-size:10px;color:#d9cfea}
+.mgUploadFile img{width:23px;height:31px;object-fit:cover;border-radius:3px}.mgUploadFile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgUploadFile small{max-width:145px;text-align:right;overflow-wrap:anywhere;color:#aa9cbd;font-size:9px}
+.mgUploadFile.success small{color:#8ee3b2}.mgUploadFile.failed{background:rgba(255,95,125,.09)}.mgUploadFile.failed small{color:#ff9cae}.mgUploadFile.uploading{background:rgba(179,133,255,.14)}.mgUploadFile.skipped{opacity:.55}
+.mgUploadComplete{padding:16px 0 7px;animation:mgPop .45s cubic-bezier(.2,1.5,.4,1) both}.mgUploadSuccessMark{width:76px;height:76px;display:grid;place-items:center;margin:0 auto 16px;border-radius:50%;font-size:40px;color:#fff;background:linear-gradient(145deg,#8c5be0,#b78af5);box-shadow:0 0 0 10px rgba(177,135,255,.1),0 0 45px rgba(170,116,255,.4);animation:mgSuccessPulse 1.8s ease-in-out infinite}
+.mgUploadComplete p{color:#c7bbd9;font-size:13px}.mgUploadStats{display:flex;justify-content:center;gap:12px;margin:22px 0}.mgUploadStats span{min-width:90px;padding:12px 15px;border-radius:12px;background:rgba(255,255,255,.07);display:grid;gap:4px}.mgUploadStats b{font-size:23px;color:#eadcff}.mgUploadStats small{font-size:10px;color:#bcaed0}.mgUploadDone{border:0;border-radius:10px;padding:11px 30px;color:#241538;font-weight:800;background:linear-gradient(100deg,#c9a7ff,#eadbff);cursor:pointer;box-shadow:0 5px 22px rgba(165,112,255,.25)}.mgUploadDone:hover{filter:brightness(1.08);transform:translateY(-1px)}
+@keyframes mgShadeIn{from{opacity:0}to{opacity:1}}@keyframes mgFloat{0%,100%{translate:0 0;rotate:-5deg}50%{translate:0 -8px;rotate:5deg}}@keyframes mgSpin{to{transform:rotate(360deg)}}@keyframes mgSparkle{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}@keyframes mgSuccessPulse{0%,100%{box-shadow:0 0 0 10px rgba(177,135,255,.1),0 0 35px rgba(170,116,255,.3)}50%{box-shadow:0 0 0 15px rgba(177,135,255,.04),0 0 55px rgba(170,116,255,.55)}}
+@media(max-width:520px){.mgUploadShade{padding:10px}.mgUploadModal{padding:23px 17px 17px;border-radius:21px;max-height:94dvh}.mgUploadFileList{max-height:105px}.mgUploadFile{grid-template-columns:24px minmax(0,1fr)}.mgUploadFile small{grid-column:2;text-align:left;max-width:100%;margin-top:-4px}}
+@media(prefers-reduced-motion:reduce){.mgUploadShade,.mgUploadFloaters img,.mgUploadIcon,.mgUploadSpinner,.mgUploadComplete,.mgUploadSuccessMark{animation:none}.mgUploadTrack span{transition:none}}

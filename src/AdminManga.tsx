@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, Eye, EyeOff, ImagePlus, Images, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { supabase } from './supabase';
 import { prepareCover } from './mangaCover';
@@ -15,6 +16,8 @@ import './manga.css';
 type Shell = React.ComponentType<{ title: string; children: React.ReactNode }>;
 type Series = { id: string; title: string; author: string; enabled: boolean; sort_order: number };
 type Vol = { id: string; series_id: string; vol_no: number; cover_url: string; pdf_path: string; pages: number; price: number; enabled: boolean };
+type BulkFile = { name: string; preview: string; volume: number | null; status: 'pending' | 'uploading' | 'success' | 'failed' | 'skipped'; error?: string };
+type BulkProgress = { manga: string; files: BulkFile[]; current: number; finished: boolean };
 
 const COVERS = 'manga-covers', PDFS = 'manga-pdfs';   // PDFS only to clean up volumes that were uploaded as PDF before
 const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
@@ -29,6 +32,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
   const [adding, setAdding] = useState<{ title: string; author: string; volumes: string } | null>(null);
+  const [bulkProgress, setBulkProgress] = useState<BulkProgress | null>(null);
 
   const load = useCallback(async () => {
     const [a, b] = await Promise.all([
@@ -89,7 +93,12 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   /* ---------- volumes ---------- */
   const coverPath = (url: string) => (url.includes(`/${COVERS}/`) ? url.split(`/${COVERS}/`)[1] : '');
   /** Shrinks the picture, uploads it as the volume's cover and makes the volume (it shows in the shop once it also has pages). Replaces the old picture. */
-  async function putCover(s: Series, volNo: number, file: File) {
+  async function putCover(s: Series, volNo: number, file: File, onlyIfEmpty = false) {
+    if (onlyIfEmpty) {
+      const existing = await supabase.from('manga_volumes').select('cover_url').eq('series_id', s.id).eq('vol_no', volNo).maybeSingle();
+      if (existing.error) throw existing.error;
+      if (existing.data?.cover_url) throw new Error(`Volume ${volNo} already has a cover; existing cover was protected.`);
+    }
     const cover = await prepareCover(file);
     const coverFile = `${fileKey(s.title)}-${volNo}-${crypto.randomUUID()}.jpg`;
     const up = await supabase.storage.from(COVERS).upload(coverFile, cover, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
@@ -102,23 +111,40 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   const uploadOne = (s: Series, v: Vol, f: File | null) => f && guard(`Vol ${v.vol_no}: saving picture…`, () => putCover(s, v.vol_no, f));
   /** Bulk upload: pictures are assigned in natural filename order to existing volumes
    * that do not have a cover yet. Existing covers and volume rows are never replaced/created. */
-  const uploadMany = (s: Series, selected: File[]) => guard('Uploading…', async () => {
+  const uploadMany = async (s: Series, selected: File[]) => {
+    if (busy || bulkProgress || !selected.length) return;
     const targets = volsOf(s.id).filter(v => !v.cover_url);
     const ordered = [...selected].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
     const count = Math.min(targets.length, ordered.length);
-    const bad: string[] = [];
+    const files: BulkFile[] = ordered.map((f, i) => ({
+      name: f.name, preview: URL.createObjectURL(f), volume: i < count ? targets[i].vol_no : null,
+      status: 'pending'
+    }));
+    setMsg('');
+    setBulkProgress({ manga: s.title, files, current: -1, finished: false });
+    setBusy('Uploading manga covers…');
+    let success = 0;
     for (let i = 0; i < count; i++) {
       const f = ordered[i], v = targets[i];
-      setBusy(`Uploading ${i + 1}/${count}: ${s.title} vol ${v.vol_no}…`);
-      try { await putCover(s, v.vol_no, f); } catch (e) { bad.push(`${f.name} → vol ${v.vol_no} (${errText(e)})`); }
+      setBulkProgress(prev => prev ? { ...prev, current: i, files: prev.files.map((item, index) => index === i ? { ...item, status: 'uploading' } : item) } : prev);
+      try {
+        await putCover(s, v.vol_no, f, true);
+        success++;
+        setBulkProgress(prev => prev ? { ...prev, files: prev.files.map((item, index) => index === i ? { ...item, status: 'success', error: undefined } : item) } : prev);
+      } catch (e) {
+        const error = errText(e);
+        setBulkProgress(prev => prev ? { ...prev, files: prev.files.map((item, index) => index === i ? { ...item, status: 'failed', error } : item) } : prev);
+      }
     }
+    const failed = count - success;
     const extra = ordered.length - count;
-    const notes = [];
-    if (bad.length) notes.push('Failed: ' + bad.join(' · '));
-    if (extra > 0) notes.push(`${extra} picture(s) not assigned because there are only ${targets.length} existing volume(s) without a cover. Add more volumes first.`);
-    if (notes.length) setMsg(notes.join(' '));
-    else setMsg(`Uploaded ${count} picture(s), assigned to existing volumes ${targets.slice(0, count).map(v => v.vol_no).join(', ')}.`);
-  });
+    if (extra) setBulkProgress(prev => prev ? { ...prev, files: prev.files.map((item, index) => index >= count ? { ...item, status: 'skipped', error: 'No existing empty volume available' } : item) } : prev);
+    const summary = `Bulk upload complete: ${success} uploaded, ${failed} failed${extra ? `, ${extra} not assigned (no empty existing volumes)` : ''}.`;
+    setMsg(summary);
+    await load();
+    setBusy('');
+    setBulkProgress(prev => prev ? { ...prev, current: count - 1, finished: true } : prev);
+  };
   /** The admin types the number of pages; the price follows by itself. */
   const setPages = (v: Vol, raw: string) => {
     const n = cleanPages(raw);
@@ -136,6 +162,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   };
   return (
     <Shell title="Manga">
+      {bulkProgress && createPortal(<BulkUploadOverlay progress={bulkProgress} onDone={() => { bulkProgress.files.forEach(file => URL.revokeObjectURL(file.preview)); setBulkProgress(null); }} />, document.body)}
       {msg && <p className="notice">{msg}</p>}
       {loading && <p className="muted">Loading…</p>}
       {!loading && (
@@ -177,7 +204,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
                   <div className="mgBody">
                     <div className="bcaRow" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <label className="secondary" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '8px 12px', border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><Images size={15} />Add many pictures
-                        <input hidden multiple type="file" accept="image/*" onChange={e => { uploadMany(s, Array.from(e.target.files || [])); e.target.value = ''; }} /></label>
+                        <input hidden multiple type="file" accept="image/*" disabled={!!busy || !!bulkProgress} onChange={e => { void uploadMany(s, Array.from(e.target.files || [])); e.target.value = ''; }} /></label>
                       <button className="secondary" disabled={!!busy} onClick={() => guard('Adding…', () => addVolumeRows(s.id, (list.at(-1)?.vol_no || 0) + 1, 1))}><Plus size={15} />Add volume</button>
                       <button className="secondary" disabled={!!busy} onClick={() => { const t = prompt('Manga name', s.title); if (t && cleanTitle(t)) patchSeries(s, { title: cleanTitle(t) }); }}>Rename</button>
                       <button className="secondary" disabled={!!busy} onClick={() => patchSeries(s, { enabled: !s.enabled })}>{s.enabled ? <><EyeOff size={15} />Hide</> : <><Eye size={15} />Show</>}</button>
@@ -195,6 +222,61 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
         </>
       )}
     </Shell>
+  );
+}
+
+function BulkUploadOverlay({ progress, onDone }: { progress: BulkProgress; onDone: () => void }) {
+  const total = progress.files.length;
+  const completed = progress.files.filter(file => file.status === 'success' || file.status === 'failed' || file.status === 'skipped').length;
+  const successful = progress.files.filter(file => file.status === 'success').length;
+  const failed = progress.files.filter(file => file.status === 'failed').length;
+  const pending = progress.files.filter(file => file.status === 'pending' || file.status === 'uploading').length;
+  const active = progress.files[progress.current];
+  const percent = total ? Math.round((completed / total) * 100) : 100;
+  return (
+    <div className="mgUploadShade" role="dialog" aria-modal="true" aria-label="Bulk manga cover upload">
+      <section className="mgUploadModal">
+        <div className="mgUploadGlow" />
+        <div className="mgUploadFloaters" aria-hidden="true">
+          {progress.files.slice(0, 5).map((file, i) => <img key={`${file.name}-${i}`} src={file.preview} style={{ ['--float-index' as any]: i } as React.CSSProperties} />)}
+        </div>
+        {progress.finished ? (
+          <div className="mgUploadComplete">
+            <div className="mgUploadSuccessMark">✓</div>
+            <h2>Upload complete!</h2>
+            <p>Your manga covers have been processed.</p>
+            <div className="mgUploadStats">
+              <span><b>{successful}</b><small>Successful</small></span>
+              <span><b>{failed}</b><small>Failed</small></span>
+              {progress.files.some(file => file.status === 'skipped') && <span><b>{progress.files.filter(file => file.status === 'skipped').length}</b><small>Unassigned</small></span>}
+            </div>
+            <button className="mgUploadDone" onClick={onDone}>Done</button>
+          </div>
+        ) : (
+          <>
+            <div className="mgUploadIcon"><span>✦</span><span>✧</span><span>✦</span></div>
+            <p className="mgUploadEyebrow">YN STUDIO · MANGA LIBRARY</p>
+            <h2>Uploading Manga Covers...</h2>
+            <div className="mgUploadPercent">{percent}<small>%</small></div>
+            <div className="mgUploadTrack"><span style={{ width: `${percent}%` }} /></div>
+            <p className="mgUploadCount"><b>{successful} / {total}</b> pictures uploaded</p>
+            <div className="mgUploadCurrent">
+              <span className="mgUploadSpinner" />
+              <div><small>Currently uploading</small><b>{active?.volume != null ? `Volume ${active.volume}` : 'Preparing next picture'}</b></div>
+            </div>
+            <p className="mgUploadFilename" title={active?.name || ''}>{active?.name || 'Finishing up…'}</p>
+            <div className="mgUploadFoot"><span>{pending} remaining</span><span>{failed} failed</span></div>
+            <p className="mgUploadWarning">Please don't close this page.</p>
+          </>
+        )}
+        <div className="mgUploadFileList">
+          {progress.files.map((file, i) => <div className={`mgUploadFile ${file.status}`} key={`${file.name}-${i}`} title={file.error || file.name}>
+            <img src={file.preview} alt="" /><span>{file.name}</span>
+            <small>{file.status === 'success' ? 'Uploaded' : file.status === 'failed' ? `Failed: ${file.error}` : file.status === 'skipped' ? 'Not assigned' : file.status === 'uploading' ? 'Uploading…' : 'Waiting'}</small>
+          </div>)}
+        </div>
+      </section>
+    </div>
   );
 }
 
