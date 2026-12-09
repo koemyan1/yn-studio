@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Download, Eye, EyeOff, ExternalLink, FileUp, Files, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye, EyeOff, ImagePlus, Images, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { supabase } from './supabase';
-import { readPdf } from './mangaPdf';
-import { MANGA_SEED, MAX_PDF_MB, cleanTitle, sortVolumes, volFromName, volumePrice } from '../shared/mangaMath.js';
+import { prepareCover } from './mangaCover';
+import { MANGA_SEED, cleanPages, cleanTitle, sortVolumes, volFromName, volumePrice } from '../shared/mangaMath.js';
 import './manga.css';
 
 /* ---------------------------------------------------------------------------------------------
    Admin -> Manga
-     Add a manga, add its volumes, upload the PDF of each volume. The page count, the cover (first page) and the price are made
-     from the PDF by themselves. Admin sees every PDF; customers only get cover, pages and price (see supabase-manga.sql).
+     Add a manga, add its volumes. For each volume the admin only adds the cover picture and types the number of pages; the price
+     is calculated by itself (shared/mangaMath.js). Customers see cover, pages and price (see supabase-manga.sql).
    SQL: supabase-manga.sql
    --------------------------------------------------------------------------------------------- */
 
@@ -16,7 +16,7 @@ type Shell = React.ComponentType<{ title: string; children: React.ReactNode }>;
 type Series = { id: string; title: string; author: string; enabled: boolean; sort_order: number };
 type Vol = { id: string; series_id: string; vol_no: number; cover_url: string; pdf_path: string; pages: number; price: number; enabled: boolean };
 
-const COVERS = 'manga-covers', PDFS = 'manga-pdfs';
+const COVERS = 'manga-covers', PDFS = 'manga-pdfs';   // PDFS only to clean up volumes that were uploaded as PDF before
 const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
 const errText = (e: any) => String(e?.message || e || 'Something went wrong.');
 const fileKey = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'manga';
@@ -74,7 +74,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   });
   const patchSeries = (s: Series, p: Partial<Series>) => guard('Saving…', async () => { const r = await supabase.from('manga_series').update(p).eq('id', s.id); if (r.error) throw r.error; });
   const removeSeries = (s: Series) => {
-    if (!confirm(`Delete “${s.title}” and all its volumes and PDFs?`)) return;
+    if (!confirm(`Delete “${s.title}” and all its volumes?`)) return;
     guard('Deleting…', async () => {
       const files = volsOf(s.id);
       const pdfs = files.map(v => v.pdf_path).filter(Boolean), covers = files.map(v => coverPath(v.cover_url)).filter(Boolean) as string[];
@@ -86,26 +86,19 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
 
   /* ---------- volumes ---------- */
   const coverPath = (url: string) => (url.includes(`/${COVERS}/`) ? url.split(`/${COVERS}/`)[1] : '');
-  /** Reads the PDF, uploads it (private) + its cover (public) and fills pages and price. Replaces the old files. */
-  async function putPdf(s: Series, volNo: number, file: File) {
-    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw new Error(`${file.name}: choose a PDF file.`);
-    if (file.size > MAX_PDF_MB * 1024 * 1024) throw new Error(`${file.name} is bigger than ${MAX_PDF_MB} MB (Supabase free plan limit). Compress it first.`);
-    const info = await readPdf(file);
-    const id = crypto.randomUUID();
-    const pdfPath = `${s.id}/${volNo}-${id}.pdf`, coverFile = `${fileKey(s.title)}-${volNo}-${id}.jpg`;
-    const up1 = await supabase.storage.from(PDFS).upload(pdfPath, file, { contentType: 'application/pdf', upsert: false });
-    if (up1.error) throw up1.error;
-    const up2 = await supabase.storage.from(COVERS).upload(coverFile, info.cover, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
-    if (up2.error) { await supabase.storage.from(PDFS).remove([pdfPath]); throw up2.error; }
+  /** Shrinks the picture, uploads it as the volume's cover and makes the volume (it shows in the shop once it also has pages). Replaces the old picture. */
+  async function putCover(s: Series, volNo: number, file: File) {
+    const cover = await prepareCover(file);
+    const coverFile = `${fileKey(s.title)}-${volNo}-${crypto.randomUUID()}.jpg`;
+    const up = await supabase.storage.from(COVERS).upload(coverFile, cover, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (up.error) throw up.error;
     const old = vols.find(v => v.series_id === s.id && v.vol_no === volNo);
-    const row = { series_id: s.id, vol_no: volNo, pdf_path: pdfPath, cover_url: supabase.storage.from(COVERS).getPublicUrl(coverFile).data.publicUrl, pages: info.pages, price: volumePrice(info.pages), enabled: true };
-    const r = await supabase.from('manga_volumes').upsert(row, { onConflict: 'series_id,vol_no' });
-    if (r.error) { await supabase.storage.from(PDFS).remove([pdfPath]); await supabase.storage.from(COVERS).remove([coverFile]); throw r.error; }
-    if (old?.pdf_path) supabase.storage.from(PDFS).remove([old.pdf_path]).catch(() => {});
+    const r = await supabase.from('manga_volumes').upsert({ series_id: s.id, vol_no: volNo, cover_url: supabase.storage.from(COVERS).getPublicUrl(coverFile).data.publicUrl }, { onConflict: 'series_id,vol_no' });
+    if (r.error) { await supabase.storage.from(COVERS).remove([coverFile]); throw r.error; }
     if (old?.cover_url && coverPath(old.cover_url)) supabase.storage.from(COVERS).remove([coverPath(old.cover_url)]).catch(() => {});
   }
-  const uploadOne = (s: Series, v: Vol, f: File | null) => f && guard(`Vol ${v.vol_no}: reading PDF…`, () => putPdf(s, v.vol_no, f));
-  /** Many PDFs at once: the volume number is taken from each file name ("vol 12", "v03", "12"). */
+  const uploadOne = (s: Series, v: Vol, f: File | null) => f && guard(`Vol ${v.vol_no}: saving picture…`, () => putCover(s, v.vol_no, f));
+  /** Many pictures at once: the volume number is taken from each file name ("vol 12.jpg", "v03.png", "12.jpg"). */
   const uploadMany = (s: Series, files: File[]) => guard('Uploading…', async () => {
     const bad: string[] = [];
     let n = 0;
@@ -113,10 +106,16 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       const no = volFromName(f.name);
       if (!no) { bad.push(f.name); continue; }
       setBusy(`Uploading ${++n}/${files.length}: vol ${no}…`);
-      try { await putPdf(s, no, f); } catch (e) { bad.push(`${f.name} (${errText(e)})`); }
+      try { await putCover(s, no, f); } catch (e) { bad.push(`${f.name} (${errText(e)})`); }
     }
-    if (bad.length) setMsg('Not uploaded: ' + bad.join(' · ') + ' — name files like “vol 12.pdf”.');
+    if (bad.length) setMsg('Not uploaded: ' + bad.join(' · ') + ' — name pictures like “vol 12.jpg”.');
   });
+  /** The admin types the number of pages; the price follows by itself. */
+  const setPages = (v: Vol, raw: string) => {
+    const n = cleanPages(raw);
+    if (!n || n === v.pages) return;
+    patchVol(v, { pages: n, price: volumePrice(n) });
+  };
   const patchVol = (v: Vol, p: Partial<Vol>) => guard('Saving…', async () => { const r = await supabase.from('manga_volumes').update(p).eq('id', v.id); if (r.error) throw r.error; });
   const removeVol = (v: Vol) => {
     if (!confirm(`Delete volume ${v.vol_no}?`)) return;
@@ -126,12 +125,6 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       const r = await supabase.from('manga_volumes').delete().eq('id', v.id); if (r.error) throw r.error;
     });
   };
-  async function openPdf(v: Vol, s: Series, save: boolean) {
-    const r = await supabase.storage.from(PDFS).createSignedUrl(v.pdf_path, 300, save ? { download: `${s.title} vol ${v.vol_no}.pdf` } : undefined);
-    if (r.error || !r.data) { setMsg(errText(r.error)); return; }
-    window.open(r.data.signedUrl, '_blank', 'noopener');
-  }
-
   return (
     <Shell title="Manga">
       {msg && <p className="notice">{msg}</p>}
@@ -139,7 +132,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       {!loading && (
         <>
           <div className="mgTop">
-            <p className="muted" style={{ margin: 0 }}>Upload each volume’s PDF: pages, cover and price are made automatically. Customers see only cover, pages and price.</p>
+            <p className="muted" style={{ margin: 0 }}>For each volume add the cover picture and type the number of pages. The price is calculated automatically.</p>
             <span className="bcaRow" style={{ display: 'flex', gap: 8 }}>
               <button className="secondary" disabled={!!busy} onClick={seedPopular}><Sparkles size={16} />Add popular manga</button>
               <button disabled={!!busy} onClick={() => setAdding({ title: '', author: '', volumes: '1' })}><Plus size={16} />Add manga</button>
@@ -162,27 +155,27 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
           )}
 
           {series.map(s => {
-            const list = volsOf(s.id), ready = list.filter(v => v.pdf_path).length, isOpen = open === s.id;
+            const list = volsOf(s.id), ready = list.filter(v => v.cover_url && v.pages > 0).length, isOpen = open === s.id;
             return (
               <article key={s.id} className={'mgSeries' + (s.enabled ? '' : ' off')}>
                 <header onClick={() => setOpen(isOpen ? null : s.id)}>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                    <span><b>{s.title}</b><small>{s.author ? s.author + ' · ' : ''}{ready}/{list.length} volumes with PDF{s.enabled ? '' : ' · Hidden'}</small></span>
+                    <span><b>{s.title}</b><small>{s.author ? s.author + ' · ' : ''}{ready}/{list.length} volumes ready{s.enabled ? '' : ' · Hidden'}</small></span>
                   </span>
                 </header>
                 {isOpen && (
                   <div className="mgBody">
                     <div className="bcaRow" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <label className="secondary" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '8px 12px', border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><Files size={15} />Upload many PDFs
-                        <input hidden multiple type="file" accept="application/pdf,.pdf" onChange={e => { uploadMany(s, Array.from(e.target.files || [])); e.target.value = ''; }} /></label>
+                      <label className="secondary" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '8px 12px', border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><Images size={15} />Add many pictures
+                        <input hidden multiple type="file" accept="image/*" onChange={e => { uploadMany(s, Array.from(e.target.files || [])); e.target.value = ''; }} /></label>
                       <button className="secondary" disabled={!!busy} onClick={() => guard('Adding…', () => addVolumeRows(s.id, (list.at(-1)?.vol_no || 0) + 1, 1))}><Plus size={15} />Add volume</button>
                       <button className="secondary" disabled={!!busy} onClick={() => { const t = prompt('Manga name', s.title); if (t && cleanTitle(t)) patchSeries(s, { title: cleanTitle(t) }); }}>Rename</button>
                       <button className="secondary" disabled={!!busy} onClick={() => patchSeries(s, { enabled: !s.enabled })}>{s.enabled ? <><EyeOff size={15} />Hide</> : <><Eye size={15} />Show</>}</button>
                       <button className="icon danger" disabled={!!busy} onClick={() => removeSeries(s)} aria-label="Delete manga"><Trash2 size={15} /></button>
                     </div>
                     <div className="mgVols">
-                      {list.map(v => <VolCard key={v.id} v={v} s={s} busy={!!busy} onUpload={f => uploadOne(s, v, f)} onOpen={save => openPdf(v, s, save)} onPatch={p => patchVol(v, p)} onDelete={() => removeVol(v)} />)}
+                      {list.map(v => <VolCard key={v.id} v={v} s={s} busy={!!busy} onUpload={f => uploadOne(s, v, f)} onPages={t => setPages(v, t)} onPatch={p => patchVol(v, p)} onDelete={() => removeVol(v)} />)}
                     </div>
                   </div>
                 )}
@@ -196,21 +189,24 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   );
 }
 
-function VolCard({ v, s, busy, onUpload, onOpen, onPatch, onDelete }: { v: Vol; s: Series; busy: boolean; onUpload: (f: File | null) => void; onOpen: (save: boolean) => void; onPatch: (p: Partial<Vol>) => void; onDelete: () => void }) {
-  const price = useRef<HTMLInputElement>(null);
-  const has = !!v.pdf_path;
+function VolCard({ v, s, busy, onUpload, onPages, onPatch, onDelete }: { v: Vol; s: Series; busy: boolean; onUpload: (f: File | null) => void; onPages: (t: string) => void; onPatch: (p: Partial<Vol>) => void; onDelete: () => void }) {
+  const has = !!v.cover_url, ready = has && v.pages > 0;
+  const auto = volumePrice(v.pages);
   return (
-    <div className={'mgVol' + (has ? '' : ' empty')}>
-      {v.cover_url ? <img src={v.cover_url} alt={`${s.title} vol ${v.vol_no}`} loading="lazy" /> : <div className="mgPlaceholder">No PDF yet</div>}
-      <b>Vol {v.vol_no}</b>
-      {has && <small>{v.pages} pages · {v.enabled ? 'On' : 'Hidden'}</small>}
-      {has && <input ref={price} type="number" min={0} step={500} defaultValue={v.price} key={v.price} aria-label="Price (riel)" onBlur={e => { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); if (n !== v.price) onPatch({ price: n }); }} title={`Price in riel (automatic: ${riel(volumePrice(v.pages))})`} />}
+    <div className={'mgVol' + (ready ? '' : ' empty')}>
+      {has ? <img src={v.cover_url} alt={`${s.title} vol ${v.vol_no}`} loading="lazy" /> : <div className="mgPlaceholder">No picture yet</div>}
+      <b>Vol {v.vol_no}{ready ? '' : ' · not shown yet'}</b>
+      <label className="secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', justifyContent: 'center', cursor: busy ? 'default' : 'pointer', padding: '5px 8px', fontSize: 12, border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><ImagePlus size={13} />{has ? 'Change picture' : 'Add picture'}
+        <input hidden type="file" accept="image/*" disabled={busy} onChange={e => { onUpload(e.target.files?.[0] || null); e.target.value = ''; }} /></label>
+      <label style={{ fontSize: 12, margin: 0 }}>Pages
+        <input type="number" min={1} max={2000} step={1} inputMode="numeric" defaultValue={v.pages || ''} key={'p' + v.pages} placeholder="e.g. 186" disabled={busy} onBlur={e => onPages(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>
+      {v.pages > 0 && (
+        <label style={{ fontSize: 12, margin: 0 }}>Price ៛ <small>(auto {riel(auto)})</small>
+          <input type="number" min={0} step={500} defaultValue={v.price} key={'r' + v.price} disabled={busy} onBlur={e => { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); if (n !== v.price) onPatch({ price: n }); }} /></label>
+      )}
       <div className="mgRow">
-        <label className="secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', cursor: busy ? 'default' : 'pointer', padding: '5px 8px', fontSize: 12, border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><FileUp size={13} />{has ? 'Replace' : 'Upload PDF'}
-          <input hidden type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => { onUpload(e.target.files?.[0] || null); e.target.value = ''; }} /></label>
-        {has && <button className="secondary" onClick={() => onOpen(false)} aria-label="Open PDF"><ExternalLink size={13} />Open</button>}
-        {has && <button className="secondary" onClick={() => onOpen(true)} aria-label="Download PDF"><Download size={13} /></button>}
-        {has && <button className="secondary" onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <EyeOff size={13} /> : <Eye size={13} />}</button>}
+        {ready && <button className="secondary" onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}</button>}
+        {ready && !v.enabled && <small>Hidden</small>}
         <button className="icon danger" onClick={onDelete} aria-label="Delete volume"><Trash2 size={13} /></button>
       </div>
     </div>

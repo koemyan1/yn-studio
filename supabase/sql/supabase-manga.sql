@@ -1,5 +1,6 @@
 -- Manga copy service. Run once in Supabase -> SQL Editor (safe to run again).
--- Customers can only see: cover, volume number, page count, price. The PDF files are in a PRIVATE bucket only admins can open.
+-- The admin adds a cover picture + the number of pages for each volume; the price is calculated by the app.
+-- Customers can only see: cover, volume number, page count, price. (pdf_path / manga-pdfs are only kept for volumes uploaded as PDF before.)
 
 create table if not exists public.manga_series (
   id uuid primary key default gen_random_uuid(),
@@ -35,14 +36,14 @@ drop policy if exists manga_volumes_admin on public.manga_volumes;
 create policy manga_series_admin on public.manga_series for all using (public.manga_is_admin()) with check (public.manga_is_admin());
 create policy manga_volumes_admin on public.manga_volumes for all using (public.manga_is_admin()) with check (public.manga_is_admin());
 
--- What customers see: no pdf_path, only volumes that have a PDF, are on, and whose manga is on.
+-- What customers see: no pdf_path, only volumes that have a cover picture and a page count, are on, and whose manga is on.
 create or replace view public.manga_catalog as
   select v.id as volume_id, s.id as series_id, s.title, s.author, s.sort_order, v.vol_no, v.cover_url, v.pages, v.price
   from public.manga_volumes v join public.manga_series s on s.id = v.series_id
-  where v.enabled and s.enabled and v.pdf_path <> '' and v.pages > 0;
+  where v.enabled and s.enabled and v.cover_url <> '' and v.pages > 0;
 grant select on public.manga_catalog to anon, authenticated;
 
--- Pictures: public. PDFs: private, admin only (50 MB = Supabase free plan limit per file).
+-- Cover pictures: public (the app shrinks them to about 900 px, well under 5 MB). manga-pdfs: private, admin only, no longer used by the app.
 insert into storage.buckets (id, name, public, file_size_limit) values ('manga-covers', 'manga-covers', true, 5242880) on conflict (id) do nothing;
 insert into storage.buckets (id, name, public, file_size_limit) values ('manga-pdfs', 'manga-pdfs', false, 52428800) on conflict (id) do nothing;
 drop policy if exists manga_files_admin on storage.objects;
@@ -50,7 +51,7 @@ create policy manga_files_admin on storage.objects for all
   using (bucket_id in ('manga-covers', 'manga-pdfs') and public.manga_is_admin())
   with check (bucket_id in ('manga-covers', 'manga-pdfs') and public.manga_is_admin());
 
--- Starter manga (finished series, every volume). Volumes stay hidden from customers until a PDF is uploaded. Safe to run again.
+-- Starter manga (finished series, every volume). Volumes stay hidden from customers until the admin adds a cover picture and the pages. Safe to run again.
 with seed(title, author, sort_order, vols) as (values
   ('Death Note', 'Tsugumi Ohba / Takeshi Obata', 0, 12),
   ('Naruto', 'Masashi Kishimoto', 1, 72),

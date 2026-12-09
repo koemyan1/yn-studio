@@ -50,7 +50,16 @@ export default function MangaPage({ Top, Nav }: Chrome) {
           <div className="svcSheet" role="dialog" aria-modal="true" style={{ ['--svc' as any]: '#e5007d', ['--svc-fg' as any]: '#fff' }} onClick={e => e.stopPropagation()}>
             <button type="button" className="svcClose" onClick={close} aria-label={tr('Close', 'បិទ')}><X /></button>
             {sent ? (
-              <div className="svcDone"><h3><Check size={20} /> {tr('Request sent', 'បានផ្ញើសំណើ')}</h3><button type="button" onClick={close}>{tr('Done', 'រួចរាល់')}</button></div>
+              <div className="mgDone">
+                <div className="mgStage" aria-hidden="true">
+                  <svg className="mgBurst" viewBox="-100 -100 200 200"><polygon points={Array.from({ length: 24 }, (_, k) => { const a = (k * Math.PI) / 12, r = k % 2 ? 62 : 96; return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`; }).join(' ')} /></svg>
+                  <img className="mgFly" src={pick.cover_url} alt="" />
+                  {Array.from({ length: 18 }, (_, k) => <i key={k} className="mgConf" style={{ ['--a' as any]: (k * 20) + 'deg', ['--c' as any]: ['#e5007d', '#f2b705', '#00a3d9', '#16a34a'][k % 4], ['--d' as any]: (0.55 + (k % 5) * 0.06) + 's' }} />)}
+                </div>
+                <h3 className="mgSugoi"><Check size={22} /> {tr('Ordered!', 'កុម្ម៉ង់រួចហើយ!')}</h3>
+                <p className="muted">{pick.title} · Vol {pick.vol_no}</p>
+                <button type="button" onClick={close}>{tr('Done', 'រួចរាល់')}</button>
+              </div>
             ) : (
               <div style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

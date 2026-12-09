@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 import './manga.css';
 
 /* Services -> Manga copy (customer side). Customers see ONLY the cover, the number of pages and the price.
-   They read the `manga_catalog` view, which has no PDF file name in it; the PDFs sit in a private bucket (supabase-manga.sql).
+   They read the `manga_catalog` view (supabase-manga.sql): a volume is listed once the admin gave it a cover picture and its pages.
    `onPick` is where the order / payment step plugs in (it gets the chosen volume). */
 
 export type MangaVol = { volume_id: string; series_id: string; title: string; author: string; vol_no: number; cover_url: string; pages: number; price: number };
@@ -42,8 +42,8 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
         <button className="secondary mgBack" onClick={() => setOpenId(null)}><ArrowLeft size={16} />All manga</button>
         <h2 style={{ margin: '0 0 12px' }}>{current[0].title}</h2>
         <div className="mgShopGrid">
-          {current.map(v => (
-            <button key={v.volume_id} className="mgCard" onClick={() => onPick?.(v)} disabled={!onPick} style={{ cursor: onPick ? 'pointer' : 'default' }}>
+          {current.map((v, i) => (
+            <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick ? 'pointer' : 'default' }} onClick={() => onPick?.(v)} disabled={!onPick}>
               <img className="mgCover" src={v.cover_url} alt={`${v.title} vol ${v.vol_no}`} loading="lazy" draggable={false} />
               <b>Vol {v.vol_no}</b>
               <small>{v.pages} pages</small>
@@ -59,8 +59,8 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
     <section>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 14px' }}><Search size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search manga" aria-label="Search manga" /></label>
       <div className="mgShopGrid">
-        {shown.map(g => (
-          <button key={g[0].series_id} className="mgCard" onClick={() => setOpenId(g[0].series_id)}>
+        {shown.map((g, i) => (
+          <button key={g[0].series_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14) }} onClick={() => setOpenId(g[0].series_id)}>
             <img className="mgCover" src={g[0].cover_url} alt={g[0].title} loading="lazy" draggable={false} />
             <b>{g[0].title}</b>
             <small>{g.length} volume{g.length === 1 ? '' : 's'}</small>

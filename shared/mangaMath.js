@@ -1,20 +1,26 @@
 // Manga copy service: price rules + the starter list. Used by the admin, the shop and the tests (no imports, runs anywhere).
 export const PRICE_PER_PAGE = 50;     // riel per page
 export const COVER_FEE = 3000;        // riel, added once per volume
-export const ROUND_TO = 1000;         // the page part is rounded to the nearest 1000 riel (186 pages = 9300 -> 9000)
-export const MAX_PDF_MB = 50;         // Supabase free plan limit for one file
+export const ROUND_TO = 1000;         // the page part is counted in whole 1000 riel: extra of 1-500 is dropped, 501-999 goes up (9300 -> 9000, 9500 -> 9000, 9600 -> 10000)
+export const MAX_PAGES = 2000;        // sanity limit for the page box in the admin
 
 /** Price of one volume in riel. 186 pages -> 9000 + 3000 = 12000. Returns 0 when the page count is not usable. */
 export function volumePrice(pages) {
   const n = Math.floor(Number(pages));
   if (!Number.isFinite(n) || n < 1) return 0;
-  const body = Math.max(ROUND_TO, Math.round((n * PRICE_PER_PAGE) / ROUND_TO) * ROUND_TO);
+  const body = Math.max(ROUND_TO, Math.floor((n * PRICE_PER_PAGE + ROUND_TO / 2 - 1) / ROUND_TO) * ROUND_TO);   // exactly 500 extra is not counted
   return body + COVER_FEE;
 }
 
-/** Volume number from a file name: "One Piece vol 12.pdf", "v03.pdf", "Naruto_Vol.7.pdf", "12.pdf". null when there is none. */
+/** Page count from what the admin typed. Whole number 1..MAX_PAGES, otherwise 0 (= not usable). */
+export function cleanPages(v) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= 1 ? Math.min(MAX_PAGES, n) : 0;
+}
+
+/** Volume number from a picture file name: "One Piece vol 12.jpg", "v03.png", "Naruto_Vol.7.webp", "12.jpg" (old .pdf names work too). null when there is none. */
 export function volFromName(name) {
-  const base = String(name || '').replace(/\.pdf$/i, '');
+  const base = String(name || '').replace(/\.(pdf|jpe?g|png|webp|avif|gif|heic)$/i, '');
   const m = base.match(/(?:vol(?:ume)?|v)[\s._-]*0*(\d{1,4})/i) || base.match(/(?:^|[\s._-])0*(\d{1,4})(?!.*\d)/);
   const n = m ? Number(m[1]) : NaN;
   return Number.isInteger(n) && n > 0 ? n : null;

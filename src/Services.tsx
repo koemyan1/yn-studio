@@ -293,7 +293,7 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
           <div className="svcInk"><BookOpen /></div>
           <div className="svcBody">
             <h3>{tr('Manga copy', 'ថតចម្លងមង្ហា')}</h3>
-            <ul className="svcTags">{(isKm() ? ['គ្រប់ភាគ', '៥០ ៛ / ទំព័រ', '+៣០០០ ៛ គម្រប'] : ['Every volume', '50 ៛ / page', '+3000 ៛ cover']).map(t => <li key={t}>{t}</li>)}</ul>
+            <ul className="svcTags">{(isKm() ? ['គ្រប់ភាគ'] : ['Every volume']).map(t => <li key={t}>{t}</li>)}</ul>
             <button type="button" className="svcAsk" onClick={() => nav('/services/manga')}>{tr('Browse manga', 'មើលមង្ហា')}</button>
           </div>
         </article>

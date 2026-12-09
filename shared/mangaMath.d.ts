@@ -1,7 +1,8 @@
 export const PRICE_PER_PAGE: number;
 export const COVER_FEE: number;
 export const ROUND_TO: number;
-export const MAX_PDF_MB: number;
+export const MAX_PAGES: number;
+export function cleanPages(v: unknown): number;
 export function volumePrice(pages: number): number;
 export function volFromName(name: string): number | null;
 export function cleanTitle(s: string): string;
