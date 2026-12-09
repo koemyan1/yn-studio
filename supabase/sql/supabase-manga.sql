@@ -38,9 +38,14 @@ create policy manga_volumes_admin on public.manga_volumes for all using (public.
 
 -- What customers see: no pdf_path. Every volume that is on, whose manga is on, is listed - even with no picture or no pages yet (the shop shows a plain box / no price).
 create or replace view public.manga_catalog as
-  select v.id as volume_id, s.id as series_id, s.title, s.author, s.sort_order, v.vol_no, v.cover_url, v.pages, v.price
-  from public.manga_volumes v join public.manga_series s on s.id = v.series_id
-  where v.enabled and s.enabled;
+  select v.id as volume_id, s.id as series_id, s.title, s.author, s.sort_order,
+         v.vol_no, v.cover_url, v.pages, v.price
+  from public.manga_series s
+  left join public.manga_volumes v on v.series_id = s.id and v.enabled
+  where s.enabled;
+
+-- Titles stay visible immediately, even before a volume or cover exists.
+grant usage on schema public to anon, authenticated;
 grant select on public.manga_catalog to anon, authenticated;
 
 -- Cover pictures: public (the app shrinks them to about 900 px, well under 5 MB). manga-pdfs: private, admin only, no longer used by the app.

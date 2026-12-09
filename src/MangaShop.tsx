@@ -20,10 +20,19 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.from('manga_catalog').select('*').order('sort_order').order('title').order('vol_no').then((r: any) => {
-      if (r.error) setErr(r.error.message); else setRows((r.data as MangaVol[]) || []);
+    let alive = true;
+    const load = async () => {
+      const r = await supabase.from('manga_catalog').select('*').order('sort_order').order('title').order('vol_no');
+      if (!alive) return;
+      if (r.error) setErr(r.error.message);
+      else setRows(((r.data || []) as any[]).map(x => ({
+        ...x, volume_id: x.volume_id || `series-${x.series_id}`, vol_no: Number(x.vol_no) || 0,
+        cover_url: x.cover_url || '', pages: Number(x.pages) || 0, price: Number(x.price) || 0,
+      })) as MangaVol[]);
       setLoading(false);
-    });
+    };
+    load();
+    return () => { alive = false; };
   }, []);
 
   const groups = useMemo(() => {
@@ -44,9 +53,9 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
         <h2 style={{ margin: '0 0 12px' }}>{current[0].title}</h2>
         <div className="mgShopGrid">
           {current.map((v, i) => (
-            <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick && v.price > 0 ? 'pointer' : 'default' }} onClick={() => onPick?.(v)} disabled={!onPick || !(v.price > 0)}>
+            <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick && v.vol_no > 0 && v.price > 0 ? 'pointer' : 'default' }} onClick={() => onPick?.(v)} disabled={!onPick || !(v.vol_no > 0 && v.price > 0)}>
               {v.cover_url ? <img className="mgCover" src={v.cover_url} alt={`${v.title} vol ${v.vol_no}`} loading="lazy" draggable={false} /> : <div className="mgCover mgPlaceholder">{tr('No picture yet', 'មិនទាន់មានរូប')}</div>}
-              <b>Vol {v.vol_no}</b>
+              {v.vol_no > 0 ? <b>Vol {v.vol_no}</b> : <b>{v.title}</b>}
               {v.pages > 0 ? <><small>{v.pages} {tr('pages', 'ទំព័រ')}</small><span className="mgPrice">{riel(v.price)}</span></> : <small>{tr('Details coming soon', 'ព័ត៌មានលម្អិតនឹងមកដល់ឆាប់ៗ')}</small>}
             </button>
           ))}
@@ -63,7 +72,7 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
           <button key={g[0].series_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14) }} onClick={() => setOpenId(g[0].series_id)}>
             {(() => { const c = g.find(x => x.cover_url)?.cover_url; return c ? <img className="mgCover" src={c} alt={g[0].title} loading="lazy" draggable={false} /> : <div className="mgCover mgPlaceholder">{tr('No picture yet', 'មិនទាន់មានរូប')}</div>; })()}
             <b>{g[0].title}</b>
-            <small>{g.length} volume{g.length === 1 ? '' : 's'}</small>
+            <small>{g[0].vol_no > 0 ? `${g.length} volume${g.length === 1 ? '' : 's'}` : tr('Volumes coming soon', 'ភាគនឹងមកដល់ឆាប់ៗ')}</small>
           </button>
         ))}
       </div>
