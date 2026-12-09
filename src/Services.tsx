@@ -289,6 +289,16 @@ export default function ServicesPage({ Top, Nav, api, bakongOn, PayModal }: Chro
         </article>
         <div style={{ height: 22 }} />
 
+        <article className="svcCard" data-rv style={{ ['--svc' as any]: '#d9480f', ['--svc-fg' as any]: '#fff', ['--i' as any]: 0 }}>
+          <div className="svcInk"><BookOpen /></div>
+          <div className="svcBody">
+            <h3>{tr('Manga copy', 'ថតចម្លងមង្ហា')}</h3>
+            <ul className="svcTags">{(isKm() ? ['គ្រប់ភាគ', '៥០ ៛ / ទំព័រ', '+៣០០០ ៛ គម្រប'] : ['Every volume', '50 ៛ / page', '+3000 ៛ cover']).map(t => <li key={t}>{t}</li>)}</ul>
+            <button type="button" className="svcAsk" onClick={() => nav('/services/manga')}>{tr('Browse manga', 'មើលមង្ហា')}</button>
+          </div>
+        </article>
+        <div style={{ height: 22 }} />
+
         <article className="svcCard" data-rv style={{ ['--svc' as any]: '#0a84e8', ['--svc-fg' as any]: '#fff', ['--i' as any]: 0 }}>
           <div className="svcInk"><Download /></div>
           <div className="svcBody">

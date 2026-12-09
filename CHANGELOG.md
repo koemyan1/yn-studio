@@ -3,7 +3,7 @@
 Newest first. Versioned releases (v3 to v22) are included in full below. Smaller feature notes are indexed at the end; each one is a full file in [`docs/changelog/`](docs/changelog/).
 
 ## Unreleased: manga copy service
-- **Customers:** new manga catalog showing only the cover, the page count and the price of each volume. **Admin, Manga:** add manga and volumes, upload each volume's PDF (or many at once, volume number read from the file name); pages, cover and price are made from the PDF. Admins can open and download every PDF; customers never can (private bucket + a view without file names). "Add popular manga" adds 16 finished series with all their volumes.
+- **Customers:** new manga catalog showing only the cover, the page count and the price of each volume. **Admin, Manga:** add manga and volumes, upload each volume's PDF (or many at once, volume number read from the file name); pages, cover and price are made from the PDF. Admins can open and download every PDF; customers never can (private bucket + a view without file names). "Add popular manga" adds 20 finished series with all their volumes.
 - **Price:** 50 riel per page rounded to the nearest 1000, plus 3000 for the cover (186 pages = 9000 + 3000 = 12,000 riel).
 - SQL: `supabase/sql/supabase-manga.sql`. New package: `pdfjs-dist`. Setup: [`docs/setup/MANGA-SETUP.md`](docs/setup/MANGA-SETUP.md). Tests: `tests/manga.test.mjs`.
 

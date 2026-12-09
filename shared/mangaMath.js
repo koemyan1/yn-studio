@@ -42,4 +42,8 @@ export const MANGA_SEED = [
   { title: 'Assassination Classroom', author: 'Yusei Matsui', volumes: 21 },
   { title: 'Soul Eater', author: 'Atsushi Ohkubo', volumes: 25 },
   { title: 'Fruits Basket', author: 'Natsuki Takaya', volumes: 23 },
+  { title: 'Jujutsu Kaisen', author: 'Gege Akutami', volumes: 30 },
+  { title: 'Yu Yu Hakusho', author: 'Yoshihiro Togashi', volumes: 19 },
+  { title: 'Rurouni Kenshin', author: 'Nobuhiro Watsuki', volumes: 28 },
+  { title: 'Hell\'s Paradise', author: 'Yuji Kaku', volumes: 13 },
 ];

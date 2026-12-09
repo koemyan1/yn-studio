@@ -49,3 +49,35 @@ drop policy if exists manga_files_admin on storage.objects;
 create policy manga_files_admin on storage.objects for all
   using (bucket_id in ('manga-covers', 'manga-pdfs') and public.manga_is_admin())
   with check (bucket_id in ('manga-covers', 'manga-pdfs') and public.manga_is_admin());
+
+-- Starter manga (finished series, every volume). Volumes stay hidden from customers until a PDF is uploaded. Safe to run again.
+with seed(title, author, sort_order, vols) as (values
+  ('Death Note', 'Tsugumi Ohba / Takeshi Obata', 0, 12),
+  ('Naruto', 'Masashi Kishimoto', 1, 72),
+  ('Bleach', 'Tite Kubo', 2, 74),
+  ('Fullmetal Alchemist', 'Hiromu Arakawa', 3, 27),
+  ('Attack on Titan', 'Hajime Isayama', 4, 34),
+  ('Dragon Ball', 'Akira Toriyama', 5, 42),
+  ('Demon Slayer', 'Koyoharu Gotouge', 6, 23),
+  ('Slam Dunk', 'Takehiko Inoue', 7, 31),
+  ('Tokyo Ghoul', 'Sui Ishida', 8, 14),
+  ('Fairy Tail', 'Hiro Mashima', 9, 63),
+  ('My Hero Academia', 'Kohei Horikoshi', 10, 42),
+  ('Dr. Stone', 'Riichiro Inagaki / Boichi', 11, 26),
+  ('Haikyu!!', 'Haruichi Furudate', 12, 45),
+  ('Assassination Classroom', 'Yusei Matsui', 13, 21),
+  ('Soul Eater', 'Atsushi Ohkubo', 14, 25),
+  ('Fruits Basket', 'Natsuki Takaya', 15, 23),
+  ('Jujutsu Kaisen', 'Gege Akutami', 16, 30),
+  ('Yu Yu Hakusho', 'Yoshihiro Togashi', 17, 19),
+  ('Rurouni Kenshin', 'Nobuhiro Watsuki', 18, 28),
+  ('Hell''s Paradise', 'Yuji Kaku', 19, 13)
+), ins as (
+  insert into public.manga_series (title, author, sort_order)
+  select s.title, s.author, s.sort_order from seed s
+  where not exists (select 1 from public.manga_series m where lower(m.title) = lower(s.title))
+  returning id, title
+)
+insert into public.manga_volumes (series_id, vol_no)
+select ins.id, g from ins join seed s on s.title = ins.title, generate_series(1, s.vols) g
+on conflict (series_id, vol_no) do nothing;
