@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Eye, EyeOff, ImagePlus, Images, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { supabase } from './supabase';
 import { prepareCover } from './mangaCover';
-import { MANGA_SEED, cleanPages, cleanTitle, sortVolumes, volFromName, volumePrice } from '../shared/mangaMath.js';
+import { MANGA_SEED, cleanPages, cleanTitle, sortVolumes, volumePrice } from '../shared/mangaMath.js';
 import './manga.css';
 
 /* ---------------------------------------------------------------------------------------------
@@ -100,17 +100,24 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
     if (old?.cover_url && coverPath(old.cover_url)) supabase.storage.from(COVERS).remove([coverPath(old.cover_url)]).catch(() => {});
   }
   const uploadOne = (s: Series, v: Vol, f: File | null) => f && guard(`Vol ${v.vol_no}: saving picture…`, () => putCover(s, v.vol_no, f));
-  /** Many pictures at once: the volume number is taken from each file name ("vol 12.jpg", "v03.png", "12.jpg"). */
-  const uploadMany = (s: Series, files: File[]) => guard('Uploading…', async () => {
+  /** Bulk upload: pictures are assigned in natural filename order to existing volumes
+   * that do not have a cover yet. Existing covers and volume rows are never replaced/created. */
+  const uploadMany = (s: Series, selected: File[]) => guard('Uploading…', async () => {
+    const targets = volsOf(s.id).filter(v => !v.cover_url);
+    const ordered = [...selected].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    const count = Math.min(targets.length, ordered.length);
     const bad: string[] = [];
-    let n = 0;
-    for (const f of files) {
-      const no = volFromName(f.name);
-      if (!no) { bad.push(f.name); continue; }
-      setBusy(`Uploading ${++n}/${files.length}: vol ${no}…`);
-      try { await putCover(s, no, f); } catch (e) { bad.push(`${f.name} (${errText(e)})`); }
+    for (let i = 0; i < count; i++) {
+      const f = ordered[i], v = targets[i];
+      setBusy(`Uploading ${i + 1}/${count}: ${s.title} vol ${v.vol_no}…`);
+      try { await putCover(s, v.vol_no, f); } catch (e) { bad.push(`${f.name} → vol ${v.vol_no} (${errText(e)})`); }
     }
-    if (bad.length) setMsg('Not uploaded: ' + bad.join(' · ') + ' — name pictures like “vol 12.jpg”.');
+    const extra = ordered.length - count;
+    const notes = [];
+    if (bad.length) notes.push('Failed: ' + bad.join(' · '));
+    if (extra > 0) notes.push(`${extra} picture(s) not assigned because there are only ${targets.length} existing volume(s) without a cover. Add more volumes first.`);
+    if (notes.length) setMsg(notes.join(' '));
+    else setMsg(`Uploaded ${count} picture(s), assigned to existing volumes ${targets.slice(0, count).map(v => v.vol_no).join(', ')}.`);
   });
   /** The admin types the number of pages; the price follows by itself. */
   const setPages = (v: Vol, raw: string) => {
@@ -134,7 +141,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       {!loading && (
         <>
           <div className="mgTop">
-            <p className="muted" style={{ margin: 0 }}>Each new volume starts at 180 pages and 12,000 ៛. Change the page count to recalculate the price automatically.</p>
+            <p className="muted" style={{ margin: 0 }}>Bulk-select cover pictures to fill existing empty volumes in filename order. New volumes start at 180 pages / 12,000 ៛; changing pages recalculates the price automatically.</p>
             <span className="bcaRow" style={{ display: 'flex', gap: 8 }}>
               <button className="secondary" disabled={!!busy} onClick={seedPopular}><Sparkles size={16} />Add popular manga</button>
               <button disabled={!!busy} onClick={() => setAdding({ title: '', author: '', volumes: '1' })}><Plus size={16} />Add manga</button>
