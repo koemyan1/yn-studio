@@ -312,3 +312,49 @@ test('khmer font: each text can have its own Khmer font; unknown ones fall back'
   assert.ok(KHMER_FONTS.includes('Moul') && KHMER_FONTS.includes('Battambang'));
   assert.equal(hasKhmer('សួស្តី'), true); assert.equal(hasKhmer('Hello 123'), false); assert.equal(hasKhmer('Sok សុខ'), true);
 });
+
+/* ------------------------------------------------------------ one PDF for a whole order (admin: Download PDF) */
+import { buildPdf, A4_LANDSCAPE_PT, A4_PORTRAIT_PT } from '../shared/pdfWriter.js';
+import fsPdf from 'node:fs';
+import pathPdf from 'node:path';
+import { fileURLToPath as fup } from 'node:url';
+
+// a real 1x1 baseline JPEG
+const TINY_JPG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64'));
+const joinPdf = chunks => Buffer.concat(chunks.map(c => Buffer.from(c)));
+
+test('pdf: 12 covers = 6 A4 sheets = a 6-page landscape PDF with correct byte offsets', () => {
+  const sheets = Math.ceil(12 / 2);
+  assert.equal(sheets, 6);
+  const pdf = joinPdf(buildPdf(Array.from({ length: sheets }, () => ({ data: TINY_JPG, w: 3508, h: 2480 })), A4_LANDSCAPE_PT));
+  const txt = pdf.toString('latin1');
+  assert.ok(txt.startsWith('%PDF-1.4'));
+  assert.match(txt, /\/Count 6 >>/);
+  assert.equal((txt.match(/\/Type \/Page \/Parent/g) || []).length, 6);
+  assert.match(txt, /\/MediaBox \[0 0 841\.89 595\.28\]/);            // landscape, not portrait
+  assert.ok(!/\/MediaBox \[0 0 595\.28 841\.89\]/.test(txt));
+  // every object really starts where the xref table says (a wrong offset = a broken PDF)
+  const xrefAt = Number(/startxref\n(\d+)\n%%EOF/.exec(txt)[1]);
+  assert.equal(txt.slice(xrefAt, xrefAt + 4), 'xref');
+  const rows = txt.slice(xrefAt).split('\n').filter(l => /^\d{10} 00000 n $/.test(l));
+  assert.equal(rows.length, 3 + 3 * 6 - 1);
+  rows.forEach((r, i) => assert.ok(txt.slice(Number(r.slice(0, 10))).startsWith(`${i + 1} 0 obj`), `object ${i + 1}`));
+  assert.match(txt, /\/Size 21 /);
+});
+
+test('pdf: one cover = one page; nothing to save is refused; portrait stays available', () => {
+  const one = joinPdf(buildPdf([{ data: TINY_JPG, w: 10, h: 10 }])).toString('latin1');
+  assert.match(one, /\/Count 1 >>/); assert.match(one, /\/MediaBox \[0 0 595\.28 841\.89\]/);
+  assert.throws(() => buildPdf([]), /Nothing to save/);
+  assert.deepEqual(A4_LANDSCAPE_PT, { w: A4_PORTRAIT_PT.h, h: A4_PORTRAIT_PT.w });
+});
+
+test('pdf: the admin order card has a Download PDF button that uses the landscape sheets', () => {
+  const root = pathPdf.resolve(pathPdf.dirname(fup(import.meta.url)), '..');
+  const read = f => fsPdf.readFileSync(pathPdf.join(root, f), 'utf8');
+  const admin = read('src/AdminBookCovers.tsx'), sheet = read('src/bookCoverSheet.tsx');
+  assert.match(admin, /Download PDF/); assert.match(admin, /downloadOrderPdf/); assert.match(admin, /downloadSheetsPdf/);
+  assert.match(admin, /Math\.ceil\(it\.covers\.length \/ 2\)/);                 // pages shown on the button = sheets
+  assert.match(sheet, /export async function downloadOrderPdf/); assert.match(sheet, /A4_LANDSCAPE_PT/);
+  assert.match(read('src/pdfSave.ts'), /from '\.\.\/shared\/pdfWriter\.js'/);
+});

@@ -39,7 +39,7 @@ Editing a design later does **not** change orders already placed: each order kee
 
 - **Admin -> Book covers -> Orders** shows paid orders (tick *Show unpaid / cancelled* to see the rest) with the customer's name, phone (tap to call), location and a map link when they pinned it.
 - Status: **paid** (customer is still placing text, you can already download), **submitted** (customer pressed Send to print, you also get a notification), **printed**, **delivered**. The customer is notified when you mark it printed or delivered.
-- **Download PDF** gives one A4 page per cover. **Print** opens the print dialog with one full page per cover (set the printer to *no margins / actual size*). **Pictures** downloads each cover as a PNG.
+- **Download PDF** gives the whole order in **one PDF file**: one A4 landscape page per sheet, two A5 covers side by side on each sheet (so an order of 12 covers = a 6-page PDF; with several designs each design's covers are paired separately, design after design). The button shows the page count. **Preview & save** shows the sheets on screen, **Save as JPEG** downloads one picture per sheet, **Print** opens the print dialog with one sheet per page (set the printer to *actual size*).
 
 ## Good to know
 

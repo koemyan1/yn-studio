@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Share2, ExternalLink, ArrowDown, ArrowUp, BookOpen, Download, Eye, EyeOff, ImagePlus, MapPin, Pencil, Phone, Plus, Printer, Save, Trash2, X } from 'lucide-react';
+import { Share2, ExternalLink, ArrowDown, ArrowUp, BookOpen, Download, Eye, EyeOff, FileDown, ImagePlus, MapPin, Pencil, Phone, Plus, Printer, Save, Trash2, X } from 'lucide-react';
 import { supabase } from './supabase';
-import { BookCoverSheet, Scaled, A4Paper, downloadOrderJpegs, ensureBcFonts, labelOf, previewOrderSheets, printOrder } from './bookCoverSheet';
+import { BookCoverSheet, Scaled, A4Paper, downloadOrderJpegs, downloadOrderPdf, downloadSheetsPdf, ensureBcFonts, labelOf, previewOrderSheets, printOrder } from './bookCoverSheet';
 import type { SheetPreview } from './bookCoverSheet';
 import { DEFAULT_PRICE_PER_PAGE, FONTS, KHMER_FONTS, MAX_FIELDS, ORDER_STATUSES, bcNo, cleanFields, cleanPricePerPage, defaultSpot, itemsPages, orderItems } from '../shared/bookCoverMath.js';
 import type { BcCover, BcField, BcItem } from '../shared/bookCoverMath.js';
@@ -208,6 +208,7 @@ function OrderCard({ o, onStatus, onError }: { o: OrderRow; onStatus: (o: OrderR
   const subjectOf = (it: BcItem, c: BcCover) => it.design_fields.filter(f => f.per_subject).map(f => c.values[f.key]).find(Boolean) || '';
   const pageCount = itemsPages(o.items) || o.pages;
   const printable = o.status !== 'pending' && o.status !== 'cancelled';
+  const sheetCount = o.items.reduce((n, it) => n + Math.ceil(it.covers.length / 2), 0);   // two covers per A4 sheet, per design: 12 covers = 6 PDF pages
 
   // start drawing the picture only when the card is on screen
   useEffect(() => {
@@ -270,7 +271,8 @@ function OrderCard({ o, onStatus, onError }: { o: OrderRow; onStatus: (o: OrderR
       )}
 
       <div className="bcaFoot">
-        <button disabled={!printable || !!busy} onClick={run('Preview', async p => { setSheets(await previewOrderSheets(exp, file, p)); })}><Eye size={16} />Preview &amp; save</button>
+        <button disabled={!printable || !!busy} onClick={run('PDF', async p => { if (pics?.length) await downloadSheetsPdf(pics, file); else await downloadOrderPdf(exp, file, p); })}><FileDown size={16} />Download PDF{sheetCount > 0 ? ` · ${sheetCount} page${sheetCount === 1 ? '' : 's'}` : ''}</button>
+        <button className="secondary" disabled={!printable || !!busy} onClick={run('Preview', async p => { setSheets(await previewOrderSheets(exp, file, p)); })}><Eye size={16} />Preview &amp; save</button>
         <button className="secondary" disabled={!printable || !!busy} onClick={run('JPEG', p => downloadOrderJpegs(exp, file, p))}><Download size={16} />Save as JPEG</button>
         <button className="secondary" disabled={!printable || !!busy} onClick={run('Print', p => printOrder(exp, p))}><Printer size={16} />Print</button>
         {busy && <small>{busy}</small>}

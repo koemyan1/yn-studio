@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CUSTOM_BOX, DEFAULT_KHMER_FONT, KHMER_FONTS, SHEET_H, SHEET_W, coverText, hasKhmer, isCustomId } from '../shared/bookCoverMath.js';
 import type { BcCover, BcField, BcPos } from '../shared/bookCoverMath.js';
-import { downloadBlob } from './pdfSave';
+import { canvasesToPdfBlob, downloadBlob, jpegBlobsToPdfBlob } from './pdfSave';
+import { A4_LANDSCAPE_PT } from '../shared/pdfWriter.js';
 
 /* ---------------------------------------------------------------------------------------------
    Book cover sheet.
@@ -222,6 +223,16 @@ export async function downloadOrderJpegs(o: ExportOrder, name: string, onProgres
     downloadBlob(blob, cs.length === 1 ? `${safeName(name)}.jpg` : `${safeName(name)} - sheet ${i + 1}.jpg`);
     await new Promise(r => setTimeout(r, 250));   // browsers block a burst of downloads
   }
+}
+
+/** Every A4 sheet of the order in ONE PDF file (one A4 landscape page per sheet, two covers on each: 12 covers = 6 pages). */
+export async function downloadOrderPdf(o: ExportOrder, name: string, onProgress?: (n: number, t: number) => void) {
+  const cs = await sheetsFor(o, onProgress);
+  downloadBlob(await canvasesToPdfBlob(cs, 0.92, A4_LANDSCAPE_PT), `${safeName(name)}.pdf`);
+}
+/** The same PDF built from sheets that are already drawn (the admin's finished pictures), so it is instant. */
+export async function downloadSheetsPdf(sheets: { blob: Blob }[], name: string) {
+  downloadBlob(await jpegBlobsToPdfBlob(sheets.map(s => ({ blob: s.blob, w: A4L.W, h: A4L.H })), A4_LANDSCAPE_PT), `${safeName(name)}.pdf`);
 }
 
 /** Finished A4 sheets as JPEG blobs, for the admin's on-screen preview (each can be saved by hand). */
