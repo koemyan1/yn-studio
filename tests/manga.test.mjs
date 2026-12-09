@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { volumePrice, volFromName, cleanPages, sortVolumes, MANGA_SEED, MAX_PAGES } from '../shared/mangaMath.js';
 
+test('180 pages = 12000 riel', () => assert.equal(volumePrice(180), 12000));
 test('186 pages = 9000 + 3000 cover = 12000', () => assert.equal(volumePrice(186), 12000));
 test('more prices', () => {
   assert.equal(volumePrice(200), 10000 + 3000);

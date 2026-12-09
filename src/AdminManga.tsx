@@ -8,7 +8,7 @@ import './manga.css';
 /* ---------------------------------------------------------------------------------------------
    Admin -> Manga
      Add a manga, add its volumes. For each volume the admin only adds the cover picture and types the number of pages; the price
-     is calculated by itself (shared/mangaMath.js). Customers see cover, pages and price (see supabase-manga.sql).
+     is calculated by itself (shared/mangaMath.js). Customers see the cover, volume and price (see supabase-manga.sql).
    SQL: supabase-manga.sql
    --------------------------------------------------------------------------------------------- */
 
@@ -57,7 +57,9 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
     setAdding(null); setOpen(r.data.id);
   });
   async function addVolumeRows(seriesId: string, from: number, count: number) {
-    const rows = Array.from({ length: Math.max(0, Math.min(200, count)) }, (_, i) => ({ series_id: seriesId, vol_no: from + i }));
+    const rows = Array.from({ length: Math.max(0, Math.min(200, count)) }, (_, i) => ({
+      series_id: seriesId, vol_no: from + i, pages: 180, price: 12000
+    }));
     if (!rows.length) return;
     const r = await supabase.from('manga_volumes').upsert(rows, { onConflict: 'series_id,vol_no', ignoreDuplicates: true });
     if (r.error) throw r.error;
@@ -132,7 +134,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       {!loading && (
         <>
           <div className="mgTop">
-            <p className="muted" style={{ margin: 0 }}>For each volume add the cover picture and type the number of pages. The price is calculated automatically.</p>
+            <p className="muted" style={{ margin: 0 }}>Each new volume starts at 180 pages and 12,000 ៛. Change the page count to recalculate the price automatically.</p>
             <span className="bcaRow" style={{ display: 'flex', gap: 8 }}>
               <button className="secondary" disabled={!!busy} onClick={seedPopular}><Sparkles size={16} />Add popular manga</button>
               <button disabled={!!busy} onClick={() => setAdding({ title: '', author: '', volumes: '1' })}><Plus size={16} />Add manga</button>
@@ -155,7 +157,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
           )}
 
           {series.map(s => {
-            const list = volsOf(s.id), ready = list.filter(v => v.cover_url && v.pages > 0).length, isOpen = open === s.id;
+            const list = volsOf(s.id), ready = list.filter(v => v.cover_url && v.pages > 0 && v.price > 0).length, isOpen = open === s.id;
             return (
               <article key={s.id} className={'mgSeries' + (s.enabled ? '' : ' off')}>
                 <header onClick={() => setOpen(isOpen ? null : s.id)}>
@@ -190,7 +192,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
 }
 
 function VolCard({ v, s, busy, onUpload, onPages, onPatch, onDelete }: { v: Vol; s: Series; busy: boolean; onUpload: (f: File | null) => void; onPages: (t: string) => void; onPatch: (p: Partial<Vol>) => void; onDelete: () => void }) {
-  const has = !!v.cover_url, ready = has && v.pages > 0;   // ready = complete; volumes are listed to customers even before that
+  const has = !!v.cover_url, ready = has && v.pages > 0 && v.price > 0;   // ready = complete; volumes are listed to customers even before that
   const auto = volumePrice(v.pages);
   return (
     <div className={'mgVol' + (ready ? '' : ' empty')}>
@@ -199,7 +201,7 @@ function VolCard({ v, s, busy, onUpload, onPages, onPatch, onDelete }: { v: Vol;
       <label className="secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', justifyContent: 'center', cursor: busy ? 'default' : 'pointer', padding: '5px 8px', fontSize: 12, border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><ImagePlus size={13} />{has ? 'Change picture' : 'Add picture'}
         <input hidden type="file" accept="image/*" disabled={busy} onChange={e => { onUpload(e.target.files?.[0] || null); e.target.value = ''; }} /></label>
       <label style={{ fontSize: 12, margin: 0 }}>Pages
-        <input type="number" min={1} max={2000} step={1} inputMode="numeric" defaultValue={v.pages || ''} key={'p' + v.pages} placeholder="e.g. 186" disabled={busy} onBlur={e => onPages(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>
+        <input type="number" min={1} max={2000} step={1} inputMode="numeric" defaultValue={v.pages || 180} key={'p' + v.pages} placeholder="180" disabled={busy} onBlur={e => onPages(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>
       {v.pages > 0 && (
         <label style={{ fontSize: 12, margin: 0 }}>Price ៛ <small>(auto {riel(auto)})</small>
           <input type="number" min={0} step={500} defaultValue={v.price} key={'r' + v.price} disabled={busy} onBlur={e => { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); if (n !== v.price) onPatch({ price: n }); }} /></label>

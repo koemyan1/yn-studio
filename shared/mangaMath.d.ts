@@ -1,3 +1,5 @@
+export const DEFAULT_PAGES: number;
+export const DEFAULT_VOLUME_PRICE: number;
 export const PRICE_PER_PAGE: number;
 export const COVER_FEE: number;
 export const ROUND_TO: number;

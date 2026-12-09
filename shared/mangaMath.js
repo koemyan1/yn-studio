@@ -1,4 +1,6 @@
 // Manga copy service: price rules + the starter list. Used by the admin, the shop and the tests (no imports, runs anywhere).
+export const DEFAULT_PAGES = 180;
+export const DEFAULT_VOLUME_PRICE = 12000;
 export const PRICE_PER_PAGE = 50;     // riel per page
 export const COVER_FEE = 3000;        // riel, added once per volume
 export const ROUND_TO = 1000;         // the page part is counted in whole 1000 riel: extra of 1-500 is dropped, 501-999 goes up (9300 -> 9000, 9500 -> 9000, 9600 -> 10000)

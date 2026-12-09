@@ -16,8 +16,8 @@ create table if not exists public.manga_volumes (
   vol_no int not null check (vol_no > 0),
   cover_url text not null default '',
   pdf_path text not null default '',
-  pages int not null default 0,
-  price int not null default 0,
+  pages int not null default 180,
+  price int not null default 12000,
   enabled boolean not null default true,
   created_at timestamptz not null default now(),
   unique (series_id, vol_no)
@@ -35,6 +35,18 @@ drop policy if exists manga_series_admin on public.manga_series;
 drop policy if exists manga_volumes_admin on public.manga_volumes;
 create policy manga_series_admin on public.manga_series for all using (public.manga_is_admin()) with check (public.manga_is_admin());
 create policy manga_volumes_admin on public.manga_volumes for all using (public.manga_is_admin()) with check (public.manga_is_admin());
+
+
+-- New-volume defaults: 180 pages and 12,000 riel.
+alter table public.manga_volumes
+  alter column pages set default 180,
+  alter column price set default 12000;
+
+-- Backfill only volumes that have never had a page count entered.
+-- Existing custom page counts and prices are preserved.
+update public.manga_volumes
+set pages = 180, price = 12000
+where pages is null or pages <= 0;
 
 -- What customers see: no pdf_path. Every volume that is on, whose manga is on, is listed - even with no picture or no pages yet (the shop shows a plain box / no price).
 create or replace view public.manga_catalog as
