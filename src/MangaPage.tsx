@@ -6,7 +6,7 @@ import { MangaShop } from './MangaShop';
 import type { MangaVol } from './MangaShop';
 import './manga.css';
 
-/* Customer page: /services/manga. Customers see only cover, pages and price. A request goes to Admin -> Requests (service_requests). */
+/* Customer page: /services/manga. Customers see the cover, volume and price only. A request goes to Admin -> Requests (service_requests). */
 
 type Chrome = { Top: React.ComponentType<{ title?: string; back?: boolean }>; Nav: React.ComponentType };
 const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
@@ -29,7 +29,7 @@ export default function MangaPage({ Top, Nav }: Chrome) {
       if (!u) throw new Error(tr('Please sign in again.', 'សូមចូលគណនីម្ដងទៀត។'));
       const r = await supabase.from('service_requests').insert({
         user_id: u, service: 'manga', service_label: 'Manga copy',
-        details: `${pick.title} vol ${pick.vol_no} · ${pick.pages} pages · ${riel(pick.price)}`,
+        details: `${pick.title} vol ${pick.vol_no} · ${riel(pick.price)}`,
         contact: contact.trim() || null,
       });
       if (r.error) throw r.error;
@@ -64,7 +64,7 @@ export default function MangaPage({ Top, Nav }: Chrome) {
               <div style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                   {pick.cover_url ? <img className="mgCover" style={{ width: 90 }} src={pick.cover_url} alt={`${pick.title} vol ${pick.vol_no}`} /> : null}
-                  <div><b>{pick.title}</b><div>Vol {pick.vol_no}</div><small>{pick.pages} {tr('pages', 'ទំព័រ')}</small><div className="mgPrice">{riel(pick.price)}</div></div>
+                  <div><b>{pick.title}</b><div>Vol {pick.vol_no}</div><div className="mgPrice">{riel(pick.price)}</div></div>
                 </div>
                 <label>{tr('Phone / Telegram (optional)', 'លេខទូរស័ព្ទ / តេឡេក្រាម (ស្រេចចិត្ត)')}<input value={contact} maxLength={80} onChange={e => setContact(e.target.value)} /></label>
                 {err && <p className="notice">{err}</p>}

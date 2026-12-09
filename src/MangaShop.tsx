@@ -4,9 +4,9 @@ import { supabase } from './supabase';
 import { tr } from './lang';
 import './manga.css';
 
-/* Services -> Manga copy (customer side). Customers see ONLY the cover, the number of pages and the price.
-   They read the `manga_catalog` view (supabase-manga.sql): every volume the admin adds is listed; one without a picture shows a plain box, one without pages shows no price yet.
-   `onPick` is where the order / payment step plugs in (it gets the chosen volume). */
+/* Customer manga catalog: show the cover, volume and price only.
+   Page counts remain available internally for admin/order data, but are not shown to customers.
+   `onPick` passes the selected volume into the order flow. */
 
 export type MangaVol = { volume_id: string; series_id: string; title: string; author: string; vol_no: number; cover_url: string; pages: number; price: number };
 
@@ -56,7 +56,7 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
             <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick && v.vol_no > 0 && v.price > 0 ? 'pointer' : 'default' }} onClick={() => onPick?.(v)} disabled={!onPick || !(v.vol_no > 0 && v.price > 0)}>
               {v.cover_url ? <img className="mgCover" src={v.cover_url} alt={`${v.title} vol ${v.vol_no}`} loading="lazy" draggable={false} /> : <div className="mgCover mgPlaceholder">{tr('No picture yet', 'មិនទាន់មានរូប')}</div>}
               {v.vol_no > 0 ? <b>Vol {v.vol_no}</b> : <b>{v.title}</b>}
-              {v.pages > 0 ? <><small>{v.pages} {tr('pages', 'ទំព័រ')}</small><span className="mgPrice">{riel(v.price)}</span></> : <small>{tr('Details coming soon', 'ព័ត៌មានលម្អិតនឹងមកដល់ឆាប់ៗ')}</small>}
+              {v.price > 0 ? <span className="mgPrice">{riel(v.price)}</span> : <small>{tr('Price coming soon', 'តម្លៃនឹងមកដល់ឆាប់ៗ')}</small>}
             </button>
           ))}
         </div>
