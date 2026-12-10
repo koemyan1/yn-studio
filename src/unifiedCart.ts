@@ -27,7 +27,7 @@ export async function addUnifiedCatalogItem(input: {
     if (cartError) throw cartError;
     let cart = carts?.[0];
     if (!cart) {
-      const created = await supabase.from('carts').insert({ user_id: userId }).select('id').single();
+      const created = await supabase.from('carts').insert({ user_id: userId }).select('id,created_at').single();
       if (created.error) throw created.error;
       cart = created.data;
     }
