@@ -324,3 +324,24 @@
 .cdTicketExpanded .cdTicketFoot{margin:8px 16px 0;padding:12px 0 15px}
 .cdOrderSummary:focus-visible{outline:3px solid rgba(11,127,114,.45);outline-offset:-3px;border-radius:14px}
 @media(max-width:420px){.cdOrderSummary{grid-template-columns:62px minmax(0,1fr) auto;gap:9px;padding:9px}.cdOrderSummaryArt{width:62px;height:52px}.cdOrderSummaryEnd>b{font-size:12px}}
+
+
+/* Fixed CD card dimensions, independent of uploaded artwork dimensions. */
+.cdPage .cdGrid { align-items: stretch; grid-auto-rows: 1fr; }
+.cdPage .cdGrid > li { min-width: 0; display: flex; }
+.cdPage .cdProduct { display:grid; grid-template-rows:184px minmax(2.5em,auto) minmax(1.2em,auto) auto; align-content:stretch; align-items:start; min-height:292px; height:100%; box-sizing:border-box; }
+.cdPage .cdProduct > .cdAlbum { width:min(100%,276px)!important; height:184px!important; min-height:184px!important; max-height:184px!important; aspect-ratio:auto!important; margin:0 auto; flex:none; }
+.cdPage .cdProduct .cdSleeve,.cdPage .cdProduct .cdAlbDisc { height:auto; aspect-ratio:1; }
+.cdPage .cdProduct .cdSleeve img,.cdPage .cdProduct .cdD2 img { width:100%; height:100%; object-fit:cover; }
+.cdPage .cdProduct > b { min-height:2.5em; }
+.cdPage .cdProduct > small { min-height:1.2em; }
+.cdPage .cdProduct .cdPrice { align-self:end; margin-top:auto; }
+/* Closed orders show only a neutral row; details/status stay inside expanded content. */
+.cdPage .cdOrderSummary { grid-template-columns:minmax(0,1fr) auto; min-height:58px; padding:12px 16px; }
+.cdPage .cdOrderSummaryArt,.cdPage .cdOrderSummaryMain,.cdPage .cdOrderSummaryEnd>b,.cdPage .cdOrderSummaryEnd>span:first-of-type { display:none!important; }
+.cdPage .cdOrderSummaryEnd { display:flex; align-items:center; justify-items:unset; gap:8px; }
+.cdPage .cdOrderSummaryEnd::before { content:"View order"; color:var(--muted,#776f86); font-size:12px; font-weight:700; }
+.cdPage .cdOrderSummaryEnd>span:last-child { display:inline!important; font-size:0; }
+.cdPage .cdOrderSummaryEnd>span:last-child span { font-size:18px; }
+.cdPage .cdOrderSummary::before { content:"CD order"; color:var(--ink,#241b35); font-size:14px; font-weight:800; }
+@media(max-width:420px){.cdPage .cdProduct{grid-template-rows:164px minmax(2.5em,auto) minmax(1.2em,auto) auto;min-height:270px}.cdPage .cdProduct>.cdAlbum{height:164px!important;min-height:164px!important;max-height:164px!important}}
