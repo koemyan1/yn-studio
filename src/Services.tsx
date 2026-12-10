@@ -564,6 +564,7 @@ export function AdminServiceRequests({ Shell }: { Shell: Shell }) {
   const [reqs, setReqs] = useState<any[]>([]);
   const [ideas, setIdeas] = useState<any[]>([]);
   const [people, setPeople] = useState<Record<string, any>>({});
+  const [mangaVolumes, setMangaVolumes] = useState<Record<string, { title: string; vol_no: number }>>({});
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
 
@@ -575,6 +576,13 @@ export function AdminServiceRequests({ Shell }: { Shell: Shell }) {
     if (a.error || b.error) setMsg((a.error || b.error)!.message + ' — did you run supabase-services.sql?');
     const ra = (a.data as any[]) || [], rb = (b.data as any[]) || [];
     setReqs(ra); setIdeas(rb);
+    const mangaIds = Array.from(new Set(ra.map(x => x.manga_volume_id).filter(Boolean)));
+    if (mangaIds.length) {
+      const mv = await supabase.from('manga_volumes').select('id,vol_no,manga_series(title)').in('id', mangaIds);
+      const refs: Record<string, { title: string; vol_no: number }> = {};
+      ((mv.data as any[]) || []).forEach(x => { refs[x.id] = { title: x.manga_series?.title || 'Manga', vol_no: Number(x.vol_no) }; });
+      setMangaVolumes(refs);
+    } else setMangaVolumes({});
     const ids = Array.from(new Set([...ra, ...rb].map(x => x.user_id).filter(Boolean)));
     if (ids.length) {
       const p = await supabase.from('profiles').select('user_id,name,email').in('user_id', ids);
@@ -632,7 +640,7 @@ export function AdminServiceRequests({ Shell }: { Shell: Shell }) {
                 <b>{r.service_label || r.service}</b>
                 <small>{who(r.user_id)}{people[r.user_id]?.email && people[r.user_id]?.name ? ' · ' + people[r.user_id].email : ''} · {new Date(r.created_at).toLocaleString()}</small>
               </header>
-              <p className="svcAdminText">{r.details}</p>
+              {r.manga_volume_id && mangaVolumes[r.manga_volume_id] ? <p className="svcAdminText"><b>{mangaVolumes[r.manga_volume_id].title} · Vol {mangaVolumes[r.manga_volume_id].vol_no} · 12,000 ៛</b></p> : <p className="svcAdminText">{r.details}</p>}
               {r.contact && <p className="svcAdminMeta">Contact: <b>{r.contact}</b></p>}
               {r.file_url && (
                 <a className="svcAdminFile" href={r.file_url} target="_blank" rel="noreferrer">

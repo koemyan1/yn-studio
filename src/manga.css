@@ -76,3 +76,14 @@
 @keyframes mgShadeIn{from{opacity:0}to{opacity:1}}@keyframes mgFloat{0%,100%{translate:0 0;rotate:-5deg}50%{translate:0 -8px;rotate:5deg}}@keyframes mgSpin{to{transform:rotate(360deg)}}@keyframes mgSparkle{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}@keyframes mgSuccessPulse{0%,100%{box-shadow:0 0 0 10px rgba(177,135,255,.1),0 0 35px rgba(170,116,255,.3)}50%{box-shadow:0 0 0 15px rgba(177,135,255,.04),0 0 55px rgba(170,116,255,.55)}}
 @media(max-width:520px){.mgUploadShade{padding:10px}.mgUploadModal{padding:23px 17px 17px;border-radius:21px;max-height:94dvh}.mgUploadFileList{max-height:105px}.mgUploadFile{grid-template-columns:24px minmax(0,1fr)}.mgUploadFile small{grid-column:2;text-align:left;max-width:100%;margin-top:-4px}}
 @media(prefers-reduced-motion:reduce){.mgUploadShade,.mgUploadFloaters img,.mgUploadIcon,.mgUploadSpinner,.mgUploadComplete,.mgUploadSuccessMark{animation:none}.mgUploadTrack span{transition:none}}
+
+/* Admin volume number editing and locked catalogue price. */
+.mgVolHeading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mgVolHeading .mgEditVol{width:28px;height:28px;display:grid;place-items:center;padding:0}
+.mgVolEdit{display:grid;gap:7px;padding:9px;border:1px solid #c8b5ed;border-radius:9px;background:rgba(153,112,220,.08)}
+.mgVolEdit label{display:grid;gap:4px;font-size:12px}
+.mgVolEditActions{display:flex;gap:6px;justify-content:flex-end}
+.mgVolEditActions button{padding:6px 10px;font-size:12px}
+.mgCoverPick{display:inline-flex;gap:5px;align-items:center;justify-content:center;cursor:pointer;padding:6px 8px;font-size:12px;border:1px solid var(--line,#ccc);border-radius:6px;margin:0}
+.mgFixedPrice{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 8px;border-radius:7px;background:rgba(124,88,190,.09);font-size:12px}
+.mgFixedPrice b{font-size:13px;color:var(--purple,#7952b3)}

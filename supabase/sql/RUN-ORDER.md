@@ -128,6 +128,7 @@ These scripts are included in the repository but are not part of the numbered se
 | File | Prerequisite / note |
 |---|---|
 | `supabase-manga.sql` | Manga catalogue and cover storage; requires the existing `profiles` table and admin-role convention described in the script. |
+| `supabase-manga-fixed-price-renumber.sql` | Run after `supabase-manga.sql` and `supabase-services.sql`; fixes all manga prices at 12,000៛, adds safe UUID-based volume renumbering, and links new manga requests to their current volume. |
 | `supabase-wedding-invitations.sql` | Public-link wedding invitation builder; review its own comments and existing invitation schema before running alongside `supabase-wedding.sql`. |
 | `supabase-wedding-invites.sql` | Explicitly says to run after `supabase-wedding.sql`. |
 | `supabase-yn-core.sql` | Explicitly says to run after `supabase-security-hardening.sql`; test on a copy first. |

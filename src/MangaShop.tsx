@@ -10,7 +10,7 @@ import './manga.css';
 
 export type MangaVol = { volume_id: string; series_id: string; title: string; author: string; vol_no: number; cover_url: string; pages: number; price: number };
 
-const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
+const riel = (_n: number) => '12,000 ៛';
 
 export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
   const [rows, setRows] = useState<MangaVol[]>([]);
@@ -27,7 +27,7 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
       if (r.error) setErr(r.error.message);
       else setRows(((r.data || []) as any[]).map(x => ({
         ...x, volume_id: x.volume_id || `series-${x.series_id}`, vol_no: Number(x.vol_no) || 0,
-        cover_url: x.cover_url || '', pages: Number(x.pages) || 0, price: Number(x.price) || 0,
+        cover_url: x.cover_url || '', pages: Number(x.pages) || 180, price: 12000,
       })) as MangaVol[]);
       setLoading(false);
     };

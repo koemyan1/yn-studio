@@ -1,17 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight, Eye, EyeOff, ImagePlus, Images, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Edit2, Eye, EyeOff, ImagePlus, Images, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { prepareCover } from './mangaCover';
-import { MANGA_SEED, cleanPages, cleanTitle, sortVolumes, volumePrice } from '../shared/mangaMath.js';
+import { MANGA_SEED, cleanTitle, sortVolumes } from '../shared/mangaMath.js';
 import './manga.css';
 
-/* ---------------------------------------------------------------------------------------------
-   Admin -> Manga
-     Add a manga, add its volumes. For each volume the admin only adds the cover picture and types the number of pages; the price
-     is calculated by itself (shared/mangaMath.js). Customers see the cover, volume and price (see supabase-manga.sql).
-   SQL: supabase-manga.sql
-   --------------------------------------------------------------------------------------------- */
+/* Admin -> Manga. Volume prices are fixed by the database at 12,000៛. */
 
 type Shell = React.ComponentType<{ title: string; children: React.ReactNode }>;
 type Series = { id: string; title: string; author: string; enabled: boolean; sort_order: number };
@@ -20,7 +15,6 @@ type BulkFile = { name: string; preview: string; volume: number | null; status: 
 type BulkProgress = { manga: string; files: BulkFile[]; current: number; finished: boolean };
 
 const COVERS = 'manga-covers', PDFS = 'manga-pdfs';   // PDFS only to clean up volumes that were uploaded as PDF before
-const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
 const errText = (e: any) => String(e?.message || e || 'Something went wrong.');
 const fileKey = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'manga';
 
@@ -92,23 +86,24 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
 
   /* ---------- volumes ---------- */
   const coverPath = (url: string) => (url.includes(`/${COVERS}/`) ? url.split(`/${COVERS}/`)[1] : '');
-  /** Shrinks the picture, uploads it as the volume's cover and makes the volume (it shows in the shop once it also has pages). Replaces the old picture. */
-  async function putCover(s: Series, volNo: number, file: File, onlyIfEmpty = false) {
-    if (onlyIfEmpty) {
-      const existing = await supabase.from('manga_volumes').select('cover_url').eq('series_id', s.id).eq('vol_no', volNo).maybeSingle();
-      if (existing.error) throw existing.error;
-      if (existing.data?.cover_url) throw new Error(`Volume ${volNo} already has a cover; existing cover was protected.`);
-    }
+  /** Uploads a cover and updates the existing volume by immutable UUID (never upserts/recreates a volume). */
+  async function putCover(s: Series, v: Vol, file: File, onlyIfEmpty = false) {
+    const existing = await supabase.from('manga_volumes').select('id,cover_url').eq('id', v.id).eq('series_id', s.id).maybeSingle();
+    if (existing.error) throw existing.error;
+    if (!existing.data) throw new Error(`Volume ${v.vol_no} no longer exists; no volume was created.`);
+    if (onlyIfEmpty && existing.data.cover_url) throw new Error(`Volume ${v.vol_no} already has a cover; existing cover was protected.`);
     const cover = await prepareCover(file);
-    const coverFile = `${fileKey(s.title)}-${volNo}-${crypto.randomUUID()}.jpg`;
+    const coverFile = `${fileKey(s.title)}-${v.vol_no}-${crypto.randomUUID()}.jpg`;
     const up = await supabase.storage.from(COVERS).upload(coverFile, cover, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
     if (up.error) throw up.error;
-    const old = vols.find(v => v.series_id === s.id && v.vol_no === volNo);
-    const r = await supabase.from('manga_volumes').upsert({ series_id: s.id, vol_no: volNo, cover_url: supabase.storage.from(COVERS).getPublicUrl(coverFile).data.publicUrl }, { onConflict: 'series_id,vol_no' });
-    if (r.error) { await supabase.storage.from(COVERS).remove([coverFile]); throw r.error; }
-    if (old?.cover_url && coverPath(old.cover_url)) supabase.storage.from(COVERS).remove([coverPath(old.cover_url)]).catch(() => {});
+    const publicUrl = supabase.storage.from(COVERS).getPublicUrl(coverFile).data.publicUrl;
+    let update = supabase.from('manga_volumes').update({ cover_url: publicUrl }).eq('id', v.id).eq('series_id', s.id);
+    if (onlyIfEmpty) update = update.eq('cover_url', '');
+    const r = await update.select('id').single();
+    if (r.error) { await supabase.storage.from(COVERS).remove([coverFile]); throw (onlyIfEmpty ? new Error(`Volume ${v.vol_no} changed or already has a cover; existing cover was protected.`) : r.error); }
+    if (existing.data.cover_url && coverPath(existing.data.cover_url)) supabase.storage.from(COVERS).remove([coverPath(existing.data.cover_url)]).catch(() => {});
   }
-  const uploadOne = (s: Series, v: Vol, f: File | null) => f && guard(`Vol ${v.vol_no}: saving picture…`, () => putCover(s, v.vol_no, f));
+  const uploadOne = (s: Series, v: Vol, f: File | null) => f && guard(`Vol ${v.vol_no}: saving picture…`, () => putCover(s, v, f));
   /** Bulk upload: pictures are assigned in natural filename order to existing volumes
    * that do not have a cover yet. Existing covers and volume rows are never replaced/created. */
   const uploadMany = async (s: Series, selected: File[]) => {
@@ -128,7 +123,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       const f = ordered[i], v = targets[i];
       setBulkProgress(prev => prev ? { ...prev, current: i, files: prev.files.map((item, index) => index === i ? { ...item, status: 'uploading' } : item) } : prev);
       try {
-        await putCover(s, v.vol_no, f, true);
+        await putCover(s, v, f, true);
         success++;
         setBulkProgress(prev => prev ? { ...prev, files: prev.files.map((item, index) => index === i ? { ...item, status: 'success', error: undefined } : item) } : prev);
       } catch (e) {
@@ -145,13 +140,18 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
     setBusy('');
     setBulkProgress(prev => prev ? { ...prev, current: count - 1, finished: true } : prev);
   };
-  /** The admin types the number of pages; the price follows by itself. */
-  const setPages = (v: Vol, raw: string) => {
-    const n = cleanPages(raw);
-    if (!n || n === v.pages) return;
-    patchVol(v, { pages: n, price: volumePrice(n) });
-  };
   const patchVol = (v: Vol, p: Partial<Vol>) => guard('Saving…', async () => { const r = await supabase.from('manga_volumes').update(p).eq('id', v.id); if (r.error) throw r.error; });
+  const renumberVol = (v: Vol, raw: string) => guard('Updating volume number…', async () => {
+    if (!/^\d+$/.test(raw.trim())) throw new Error('Volume number must be a positive whole number.');
+    const next = Number(raw);
+    if (!Number.isSafeInteger(next) || next < 1) throw new Error('Volume number must be a positive whole number.');
+    if (next === v.vol_no) return;
+    if (vols.some(other => other.series_id === v.series_id && other.id !== v.id && other.vol_no === next)) throw new Error(`Volume ${next} already exists in this manga series.`);
+    if (!window.confirm(`Change ${sTitle(v.series_id)} Vol ${v.vol_no} to Vol ${next}? This keeps the same volume record and cover.`)) return;
+    const r = await supabase.rpc('manga_renumber_volume', { p_volume_id: v.id, p_new_vol_no: next });
+    if (r.error) throw r.error;
+  });
+  const sTitle = (seriesId: string) => series.find(item => item.id === seriesId)?.title || 'this manga';
   const removeVol = (v: Vol) => {
     if (!confirm(`Delete volume ${v.vol_no}?`)) return;
     guard('Deleting…', async () => {
@@ -168,7 +168,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       {!loading && (
         <>
           <div className="mgTop">
-            <p className="muted" style={{ margin: 0 }}>Bulk-select cover pictures to fill existing empty volumes in filename order. New volumes start at 180 pages / 12,000 ៛; changing pages recalculates the price automatically.</p>
+            <p className="muted" style={{ margin: 0 }}>Bulk-select cover pictures to fill existing empty volumes in filename order. Every manga volume is fixed at 12,000៛.</p>
             <span className="bcaRow" style={{ display: 'flex', gap: 8 }}>
               <button className="secondary" disabled={!!busy} onClick={seedPopular}><Sparkles size={16} />Add popular manga</button>
               <button disabled={!!busy} onClick={() => setAdding({ title: '', author: '', volumes: '1' })}><Plus size={16} />Add manga</button>
@@ -191,7 +191,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
           )}
 
           {series.map(s => {
-            const list = volsOf(s.id), ready = list.filter(v => v.cover_url && v.pages > 0 && v.price > 0).length, isOpen = open === s.id;
+            const list = volsOf(s.id), ready = list.filter(v => !!v.cover_url).length, isOpen = open === s.id;
             return (
               <article key={s.id} className={'mgSeries' + (s.enabled ? '' : ' off')}>
                 <header onClick={() => setOpen(isOpen ? null : s.id)}>
@@ -211,7 +211,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
                       <button className="icon danger" disabled={!!busy} onClick={() => removeSeries(s)} aria-label="Delete manga"><Trash2 size={15} /></button>
                     </div>
                     <div className="mgVols">
-                      {list.map(v => <VolCard key={v.id} v={v} s={s} busy={!!busy} onUpload={f => uploadOne(s, v, f)} onPages={t => setPages(v, t)} onPatch={p => patchVol(v, p)} onDelete={() => removeVol(v)} />)}
+                      {list.map(v => <VolCard key={v.id} v={v} s={s} busy={!!busy} onUpload={f => uploadOne(s, v, f)} onRenumber={n => renumberVol(v, n)} onPatch={p => patchVol(v, p)} onDelete={() => removeVol(v)} />)}
                     </div>
                   </div>
                 )}
@@ -280,25 +280,23 @@ function BulkUploadOverlay({ progress, onDone }: { progress: BulkProgress; onDon
   );
 }
 
-function VolCard({ v, s, busy, onUpload, onPages, onPatch, onDelete }: { v: Vol; s: Series; busy: boolean; onUpload: (f: File | null) => void; onPages: (t: string) => void; onPatch: (p: Partial<Vol>) => void; onDelete: () => void }) {
-  const has = !!v.cover_url, ready = has && v.pages > 0 && v.price > 0;   // ready = complete; volumes are listed to customers even before that
-  const auto = volumePrice(v.pages);
+function VolCard({ v, s, busy, onUpload, onRenumber, onPatch, onDelete }: { v: Vol; s: Series; busy: boolean; onUpload: (f: File | null) => void; onRenumber: (n: string) => void; onPatch: (p: Partial<Vol>) => void; onDelete: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [number, setNumber] = useState(String(v.vol_no));
+  const has = !!v.cover_url;
+  useEffect(() => { if (!editing) setNumber(String(v.vol_no)); }, [v.vol_no, editing]);
   return (
-    <div className={'mgVol' + (ready ? '' : ' empty')}>
+    <div className={'mgVol' + (has ? '' : ' empty')}>
       {has ? <img src={v.cover_url} alt={`${s.title} vol ${v.vol_no}`} loading="lazy" /> : <div className="mgPlaceholder">No picture yet</div>}
-      <b>Vol {v.vol_no}{ready ? '' : has ? ' · add pages' : ' · add picture'}</b>
-      <label className="secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', justifyContent: 'center', cursor: busy ? 'default' : 'pointer', padding: '5px 8px', fontSize: 12, border: '1px solid var(--line,#ccc)', borderRadius: 6, margin: 0 }}><ImagePlus size={13} />{has ? 'Change picture' : 'Add picture'}
+      <div className="mgVolHeading"><b>Vol {v.vol_no}</b><button type="button" className="icon mgEditVol" disabled={busy} onClick={() => setEditing(x => !x)} aria-label={`Edit volume number ${v.vol_no}`} title="Edit volume number">{editing ? <X size={14} /> : <Edit2 size={14} />}</button></div>
+      {editing && <div className="mgVolEdit"><label>New volume number<input type="number" min={1} step={1} inputMode="numeric" value={number} disabled={busy} onChange={e => setNumber(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { onRenumber(number); setEditing(false); } }} /></label><div className="mgVolEditActions"><button type="button" className="secondary" disabled={busy} onClick={() => { setEditing(false); setNumber(String(v.vol_no)); }}>Cancel</button><button type="button" disabled={busy || !/^\d+$/.test(number.trim()) || !Number.isSafeInteger(Number(number)) || Number(number) < 1} onClick={() => { onRenumber(number); setEditing(false); }}>Save</button></div></div>}
+      <label className="secondary mgCoverPick"><ImagePlus size={13} />{has ? 'Change picture' : 'Add picture'}
         <input hidden type="file" accept="image/*" disabled={busy} onChange={e => { onUpload(e.target.files?.[0] || null); e.target.value = ''; }} /></label>
-      <label style={{ fontSize: 12, margin: 0 }}>Pages
-        <input type="number" min={1} max={2000} step={1} inputMode="numeric" defaultValue={v.pages || 180} key={'p' + v.pages} placeholder="180" disabled={busy} onBlur={e => onPages(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>
-      {v.pages > 0 && (
-        <label style={{ fontSize: 12, margin: 0 }}>Price ៛ <small>(auto {riel(auto)})</small>
-          <input type="number" min={0} step={500} defaultValue={v.price} key={'r' + v.price} disabled={busy} onBlur={e => { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); if (n !== v.price) onPatch({ price: n }); }} /></label>
-      )}
+      <div className="mgFixedPrice"><span>Fixed price</span><b>12,000 ៛</b></div>
       <div className="mgRow">
-        <button className="secondary" onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}</button>
+        <button className="secondary" disabled={busy} onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}</button>
         {!v.enabled && <small>Hidden</small>}
-        <button className="icon danger" onClick={onDelete} aria-label="Delete volume"><Trash2 size={13} /></button>
+        <button className="icon danger" disabled={busy} onClick={onDelete} aria-label="Delete volume"><Trash2 size={13} /></button>
       </div>
     </div>
   );

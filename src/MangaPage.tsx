@@ -9,7 +9,7 @@ import './manga.css';
 /* Customer page: /services/manga. Customers see the cover, volume and price only. A request goes to Admin -> Requests (service_requests). */
 
 type Chrome = { Top: React.ComponentType<{ title?: string; back?: boolean }>; Nav: React.ComponentType };
-const riel = (n: number) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' ៛';
+const riel = (_n: number) => '12,000 ៛';
 
 export default function MangaPage({ Top, Nav }: Chrome) {
   useLang();
@@ -27,12 +27,13 @@ export default function MangaPage({ Top, Nav }: Chrome) {
       const { data } = await supabase.auth.getUser();
       const u = data.user?.id;
       if (!u) throw new Error(tr('Please sign in again.', 'សូមចូលគណនីម្ដងទៀត។'));
-      const r = await supabase.from('service_requests').insert({
-        user_id: u, service: 'manga', service_label: 'Manga copy',
-        details: `${pick.title} vol ${pick.vol_no} · ${riel(pick.price)}`,
-        contact: contact.trim() || null,
+      const r = await supabase.rpc('manga_create_request', {
+        p_volume_id: pick.volume_id,
+        p_contact: contact.trim() || null,
       });
       if (r.error) throw r.error;
+      const latest = await supabase.from('manga_catalog').select('title,vol_no,cover_url,price,volume_id,series_id,author,pages').eq('volume_id', pick.volume_id).maybeSingle();
+      if (latest.data) setPick({ ...pick, ...latest.data, volume_id: latest.data.volume_id });
       setSent(true);
     } catch (e: any) { setErr(e?.message || tr('Could not send. Please try again.', 'មិនអាចផ្ញើបានទេ។ សូមព្យាយាមម្ដងទៀត។')); }
     setBusy(false);

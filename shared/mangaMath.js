@@ -1,26 +1,18 @@
-// Manga copy service: price rules + the starter list. Used by the admin, the shop and the tests (no imports, runs anywhere).
+// Manga catalogue constants and filename ordering. Page counts remain in the DB only for compatibility.
 export const DEFAULT_PAGES = 180;
 export const DEFAULT_VOLUME_PRICE = 12000;
-export const PRICE_PER_PAGE = 50;     // riel per page
-export const COVER_FEE = 3000;        // riel, added once per volume
-export const ROUND_TO = 1000;         // the page part is counted in whole 1000 riel: extra of 1-500 is dropped, 501-999 goes up (9300 -> 9000, 9500 -> 9000, 9600 -> 10000)
-export const MAX_PAGES = 2000;        // sanity limit for the page box in the admin
+export const MAX_PAGES = 2000; // legacy compatibility constant; no longer exposed in the admin UI.
 
-/** Price of one volume in riel. 186 pages -> 9000 + 3000 = 12000. Returns 0 when the page count is not usable. */
-export function volumePrice(pages) {
-  const n = Math.floor(Number(pages));
-  if (!Number.isFinite(n) || n < 1) return 0;
-  const body = Math.max(ROUND_TO, Math.floor((n * PRICE_PER_PAGE + ROUND_TO / 2 - 1) / ROUND_TO) * ROUND_TO);   // exactly 500 extra is not counted
-  return body + COVER_FEE;
-}
+/** Every manga volume has one fixed price, independent of its legacy page-count field. */
+export function volumePrice(_pages) { return DEFAULT_VOLUME_PRICE; }
 
-/** Page count from what the admin typed. Whole number 1..MAX_PAGES, otherwise 0 (= not usable). */
+/** Legacy page sanitizer retained for older imports; page counts are no longer admin-editable. */
 export function cleanPages(v) {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) && n >= 1 ? Math.min(MAX_PAGES, n) : 0;
 }
 
-/** Volume number from a picture file name: "One Piece vol 12.jpg", "v03.png", "Naruto_Vol.7.webp", "12.jpg" (old .pdf names work too). null when there is none. */
+/** Volume number from a picture file name: "One Piece vol 12.jpg", "v03.png", "Naruto_Vol.7.webp", "12.jpg". */
 export function volFromName(name) {
   const base = String(name || '').replace(/\.(pdf|jpe?g|png|webp|avif|gif|heic)$/i, '');
   const m = base.match(/(?:vol(?:ume)?|v)[\s._-]*0*(\d{1,4})/i) || base.match(/(?:^|[\s._-])0*(\d{1,4})(?!.*\d)/);
@@ -29,10 +21,9 @@ export function volFromName(name) {
 }
 
 export const cleanTitle = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-
 export const sortVolumes = list => [...list].sort((a, b) => a.vol_no - b.vol_no);
 
-/** Finished series with a fixed number of volumes. Ongoing ones (One Piece, Conan...) are added by the admin with "Add volume". */
+/** Finished series with a fixed number of volumes. Ongoing ones are added by the admin with "Add volume". */
 export const MANGA_SEED = [
   { title: 'Death Note', author: 'Tsugumi Ohba / Takeshi Obata', volumes: 12 },
   { title: 'Naruto', author: 'Masashi Kishimoto', volumes: 72 },
@@ -53,5 +44,5 @@ export const MANGA_SEED = [
   { title: 'Jujutsu Kaisen', author: 'Gege Akutami', volumes: 30 },
   { title: 'Yu Yu Hakusho', author: 'Yoshihiro Togashi', volumes: 19 },
   { title: 'Rurouni Kenshin', author: 'Nobuhiro Watsuki', volumes: 28 },
-  { title: 'Hell\'s Paradise', author: 'Yuji Kaku', volumes: 13 },
+  { title: "Hell's Paradise", author: 'Yuji Kaku', volumes: 13 },
 ];
