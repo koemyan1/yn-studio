@@ -3,6 +3,8 @@ import { Check, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr, useLang } from './lang';
 import { MangaShop } from './MangaShop';
+import MangaStack from './MangaStack';
+import type { StackCover } from './MangaStack';
 import type { MangaVol } from './MangaShop';
 import './manga.css';
 
@@ -17,6 +19,8 @@ export default function MangaPage({ Top, Nav }: Chrome) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState<any>(null);
+  const [doneCovers, setDoneCovers] = useState<StackCover[]>([]);
+  const [doneQty, setDoneQty] = useState(0);
   const [orders, setOrders] = useState<any[]>([]);
   const [wallet, setWallet] = useState<number | null>(null);
 
@@ -53,6 +57,10 @@ export default function MangaPage({ Top, Nav }: Chrome) {
       if (!user.user) throw new Error(tr('Please sign in again.', 'សូមចូលគណនីម្ដងទៀត។'));
       const r = await supabase.rpc('manga_checkout_with_wallet', { p_volume_ids: volumeIds });
       if (r.error) throw r.error;
+      // Keep the ordered covers (first ordered = top of the pile) for the payment-complete animation before the cart is emptied.
+      const seen = new Set<string>();
+      setDoneCovers(cart.filter(x => !seen.has(x.volume.volume_id) && seen.add(x.volume.volume_id)).map(x => ({ url: x.volume.cover_url || '', title: `${x.volume.title} · Vol ${x.volume.vol_no}` })));
+      setDoneQty(quantity);
       setDone(r.data); setCart([]); setCartOpen(false); await loadAccount();
     } catch (e: any) {
       const msg = e?.message || '';
@@ -90,7 +98,7 @@ export default function MangaPage({ Top, Nav }: Chrome) {
         <small className="mgSecureNote">{tr('Payment is deducted securely from your Riel wallet.', 'ការទូទាត់ត្រូវបានដកដោយសុវត្ថិភាពពីកាបូបរៀលរបស់អ្នក។')}</small>
       </>}
     </section></div>}
-    {done && <div className="mgCartShade" onClick={() => setDone(null)}><section className="mgPaidModal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}><div className="mgPaidIcon"><Check/></div><span>PAYMENT COMPLETE</span><h2>{tr('Your manga is ordered!', 'ការកុម្ម៉ង់ Manga របស់អ្នកបានជោគជ័យ!')}</h2><b>{done.order_number}</b><strong>{money(done.total_khr)}</strong><small>{tr('Paid from your Riel wallet. You can follow this order in Manga orders.', 'បានទូទាត់ពីកាបូបរៀល។ អ្នកអាចមើលការបញ្ជាទិញនៅផ្នែក Manga orders។')}</small><button className="mgCheckout" onClick={() => setDone(null)}>{tr('Done', 'រួចរាល់')}</button></section></div>}
+    {done && <div className="mgCartShade" onClick={() => setDone(null)}><section className="mgPaidModal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}><MangaStack covers={doneCovers} qty={doneQty} /><span>PAYMENT COMPLETE</span><h2>{tr('Your manga is ordered!', 'ការកុម្ម៉ង់ Manga របស់អ្នកបានជោគជ័យ!')}</h2><b>{done.order_number}</b><strong>{money(done.total_khr)}</strong><small>{tr('Paid from your Riel wallet. You can follow this order in Manga orders.', 'បានទូទាត់ពីកាបូបរៀល។ អ្នកអាចមើលការបញ្ជាទិញនៅផ្នែក Manga orders។')}</small><button className="mgCheckout" onClick={() => setDone(null)}>{tr('Done', 'រួចរាល់')}</button></section></div>}
     <Nav />
   </>;
 }
