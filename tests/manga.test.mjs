@@ -54,3 +54,20 @@ test('admin manga no longer exposes page-count or manual price inputs and preser
   assert.match(admin, /Uploading manga covers/);
   assert.match(admin, /putCover\(s, v, f, true\)/);
 });
+
+test('manga cart checkout: server prices enabled volumes, charges the Riel wallet atomically, and keeps orders owner-readable', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const sql = await readFile(new URL('../supabase/sql/supabase-manga-cart-wallet.sql', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../src/MangaPage.tsx', import.meta.url), 'utf8');
+  assert.match(sql, /create table if not exists public\.manga_orders/i);
+  assert.match(sql, /manga_is_admin\(\)/i);
+  assert.match(sql, /cardinality\(p_volume_ids\)/i);
+  assert.match(sql, /12000/i);
+  assert.match(sql, /balance_khr/i);
+  assert.match(sql, /for update/i);
+  assert.match(sql, /wallet_transactions/i);
+  assert.match(sql, /revoke all on function public\.manga_checkout_with_wallet/i);
+  assert.match(page, /manga_checkout_with_wallet/);
+  assert.match(page, /mgCartPanel/);
+  assert.match(page, /manga_orders/);
+});

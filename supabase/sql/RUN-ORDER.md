@@ -144,3 +144,4 @@ These scripts are included in the repository but are not part of the numbered se
 | 51 | `supabase-security-audit.sql` | (run again) |
 | 52 | `supabase-guest-browse.sql` | NEW: lets visitors who are not signed in browse the marketplace (read-only on published products, categories, photos, options). Needs the baseline tables. |
 | 53 | `supabase-wallet-goals.sql` | NEW: wallet **Goals** (`wallet_goals`): a customer picks a category or uploads their own picture + price and watches it fill as the wallet balance grows. Own rows only (RLS). Without it Goals still work, saved on the device only. |
+| 47m | `supabase-manga-cart-wallet.sql` | NEW: independent manga basket + secure Riel-wallet checkout and admin order list. Run after `supabase-manga.sql`, `supabase-manga-fixed-price-renumber.sql`, and `supabase-wallet-separate-riel.sql`. |

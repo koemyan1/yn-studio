@@ -21,6 +21,7 @@ const fileKey = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, 
 export function AdminManga({ Shell }: { Shell: Shell }) {
   const [series, setSeries] = useState<Series[]>([]);
   const [vols, setVols] = useState<Vol[]>([]);
+  const [paidOrders, setPaidOrders] = useState<any[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
@@ -29,12 +30,14 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   const [bulkProgress, setBulkProgress] = useState<BulkProgress | null>(null);
 
   const load = useCallback(async () => {
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       supabase.from('manga_series').select('*').order('sort_order').order('title'),
       supabase.from('manga_volumes').select('*').order('vol_no'),
+      supabase.from('manga_orders').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
     if (a.error || b.error) setMsg(errText(a.error || b.error) + ' — did you run supabase-manga.sql?');
-    setSeries((a.data as Series[]) || []); setVols((b.data as Vol[]) || []); setLoading(false);
+    setSeries((a.data as Series[]) || []); setVols((b.data as Vol[]) || []);
+    setPaidOrders(c.error ? [] : c.data || []); setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -167,6 +170,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       {loading && <p className="muted">Loading…</p>}
       {!loading && (
         <>
+          <section className="panel mgAdminOrders"><div className="sectionHead"><div><span className="eyebrow">CUSTOMER CHECKOUTS</span><h2>Manga orders</h2></div><b>{paidOrders.length}</b></div>{paidOrders.map(o => <article className="mgAdminOrder" key={o.id}><div><b>{o.order_number}</b><small>{new Date(o.created_at).toLocaleString()} · {o.quantity} volume(s)</small><small>{(Array.isArray(o.items) ? o.items : []).map((x: any) => `${x.title} Vol ${x.vol_no}`).join(' · ')}</small></div><strong>{Number(o.total_khr || 0).toLocaleString('en-US')} ៛</strong><span className="mgPaid">{o.payment_status}</span></article>)}{!paidOrders.length && <p className="muted">No paid manga orders yet. Customer orders appear here after the manga cart SQL is installed.</p>}</section>
           <div className="mgTop">
             <p className="muted" style={{ margin: 0 }}>Bulk-select cover pictures to fill existing empty volumes in filename order. Every manga volume is fixed at 12,000៛.</p>
             <span className="bcaRow" style={{ display: 'flex', gap: 8 }}>

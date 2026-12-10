@@ -1,0 +1,52 @@
+/* Manga payment complete: pages pile up, then the ordered cover lands on top (see MangaStack.tsx). */
+.mgs{position:relative;width:170px;height:226px;margin:2px auto 8px}
+.mgsShadow{position:absolute;left:50%;bottom:4px;width:132px;height:14px;margin-left:-66px;border-radius:50%;background:rgba(36,27,53,.22);filter:blur(4px);animation:mgsFade .4s .1s both}
+.mgsPile{position:absolute;inset:0;transform-origin:50% 100%;animation:mgsThump .45s calc(var(--end) + .42s) ease-out both}
+
+/* Every page and cover rests at its final spot; the keyframes only describe how it gets there. */
+.mgsSheet,.mgsCover{position:absolute;left:50%;bottom:14px;width:112px;height:178px;margin-left:-56px;transform-origin:50% 100%;will-change:transform}
+.mgsSheet{--y:calc(var(--n) * -2.6px);border-radius:3px;border:1px solid #d9d3e4;background:
+  linear-gradient(#cfc8dc,#cfc8dc) 8px 8px/44px 62px no-repeat,
+  linear-gradient(#cfc8dc,#cfc8dc) 58px 8px/46px 38px no-repeat,
+  linear-gradient(#cfc8dc,#cfc8dc) 58px 52px/46px 18px no-repeat,
+  linear-gradient(#cfc8dc,#cfc8dc) 8px 78px/96px 40px no-repeat,
+  linear-gradient(#cfc8dc,#cfc8dc) 8px 124px/60px 46px no-repeat,
+  linear-gradient(#cfc8dc,#cfc8dc) 74px 124px/30px 46px no-repeat,
+  #fdfcff;
+  box-shadow:0 1px 2px rgba(36,27,53,.28);
+  transform:translate(var(--dx),var(--y)) rotate(var(--rot));
+  animation:mgsDrop .55s var(--d) cubic-bezier(.4,0,.6,1) both}
+.mgsSheet:nth-child(2n){background-color:#f6f3fb}
+
+.mgsCover{--y:calc(var(--sheets) * -2.6px - var(--k) * 3px);overflow:hidden;border-radius:4px;border:2px solid #241b35;background:#ece6f5;
+  box-shadow:0 8px 16px -6px rgba(36,27,53,.6);
+  transform:translate(var(--dx),var(--y)) rotate(var(--rot));
+  animation:mgsLand .7s var(--d) cubic-bezier(.3,0,.5,1) both}
+.mgsCover img{display:block;width:100%;height:100%;object-fit:cover}
+.mgsNoCover{display:grid;place-items:center;width:100%;height:100%;padding:8px;font-size:12px;font-weight:800;text-align:center;color:#4c1d95}
+.mgsCover.top::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.6) 50%,transparent 65%);background-size:260% 100%;background-position:130% 0;animation:mgsShine .9s calc(var(--d) + .6s) ease both}
+
+.mgsQty{position:absolute;left:4px;top:6px;padding:3px 9px;border-radius:999px;background:#241b35;color:#fff;font-size:12px;animation:mgsPop .45s calc(var(--end) + .7s) cubic-bezier(.2,1.7,.4,1) both}
+.mgsTick{position:absolute;right:2px;top:2px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#16a34a;color:#fff;border:3px solid var(--card,#fff);box-shadow:0 6px 14px -4px rgba(22,163,74,.7);animation:mgsPop .5s calc(var(--end) + .75s) cubic-bezier(.2,1.7,.4,1) both}
+.mgsTick svg{width:20px;height:20px}
+
+@keyframes mgsDrop{
+  0%{opacity:0;transform:translate(var(--dx),-240px) rotate(calc(var(--rot) + 26deg))}
+  35%{opacity:1}
+  80%{transform:translate(var(--dx),calc(var(--y) + 5px)) rotate(var(--rot))}
+  100%{opacity:1;transform:translate(var(--dx),var(--y)) rotate(var(--rot))}
+}
+@keyframes mgsLand{
+  0%{opacity:0;transform:translate(var(--dx),-260px) rotate(calc(var(--rot) - 18deg)) scale(1.18)}
+  30%{opacity:1}
+  72%{transform:translate(var(--dx),calc(var(--y) + 7px)) rotate(var(--rot)) scale(.98)}
+  100%{opacity:1;transform:translate(var(--dx),var(--y)) rotate(var(--rot)) scale(1)}
+}
+@keyframes mgsThump{0%{transform:none}35%{transform:scale(1.05,.95)}70%{transform:scale(.99,1.02)}100%{transform:none}}
+@keyframes mgsShine{from{background-position:130% 0}to{background-position:-30% 0}}
+@keyframes mgsPop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+@keyframes mgsFade{from{opacity:0}to{opacity:1}}
+
+@media (prefers-reduced-motion:reduce){
+  .mgsSheet,.mgsCover,.mgsCover.top::after,.mgsPile,.mgsShadow,.mgsQty,.mgsTick{animation:none}
+}

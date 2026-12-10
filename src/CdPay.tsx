@@ -42,7 +42,7 @@ export function useWalletUsd() {
       const { data } = await supabase.auth.getUser();
       const u = data.user?.id;
       if (!u) { setBal(null); return; }
-      const r = await supabase.from('wallets').select('balance').eq('user_id', u).maybeSingle();
+      const r = await supabase.from('wallets').select('balance').eq('user_id', u).order('balance', { ascending: false }).limit(1).maybeSingle();
       setBal(r.error ? null : Number((r.data as any)?.balance || 0));
     } catch { setBal(null); }
   }, []);

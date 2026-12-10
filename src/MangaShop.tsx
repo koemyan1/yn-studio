@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, Search, ShoppingBag } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr } from './lang';
 import './manga.css';
 
-/* Customer manga catalog: show the cover, volume and price only.
-   Page counts remain available internally for admin/order data, but are not shown to customers.
-   `onPick` passes the selected volume into the order flow. */
+/* Customer manga catalog. `onPick` adds the selected volume to the independent manga cart. */
 
 export type MangaVol = { volume_id: string; series_id: string; title: string; author: string; vol_no: number; cover_url: string; pages: number; price: number };
 
@@ -56,7 +54,7 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
             <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick && v.vol_no > 0 && v.price > 0 ? 'pointer' : 'default' }} onClick={() => onPick?.(v)} disabled={!onPick || !(v.vol_no > 0 && v.price > 0)}>
               {v.cover_url ? <img className="mgCover" src={v.cover_url} alt={`${v.title} vol ${v.vol_no}`} loading="lazy" draggable={false} /> : <div className="mgCover mgPlaceholder">{tr('No picture yet', 'មិនទាន់មានរូប')}</div>}
               {v.vol_no > 0 ? <b>Vol {v.vol_no}</b> : <b>{v.title}</b>}
-              {v.price > 0 ? <span className="mgPrice">{riel(v.price)}</span> : <small>{tr('Price coming soon', 'តម្លៃនឹងមកដល់ឆាប់ៗ')}</small>}
+              {v.price > 0 ? <><span className="mgPrice">{riel(v.price)}</span><span className="mgAddLabel"><ShoppingBag size={13}/> {tr('Add to cart', 'បន្ថែមទៅកន្ត្រក')}</span></> : <small>{tr('Price coming soon', 'តម្លៃនឹងមកដល់ឆាប់ៗ')}</small>}
             </button>
           ))}
         </div>

@@ -35,3 +35,12 @@ html:not([data-secret-theme="on"]) .shop.ordersPage .ordCard::before{width:4px;b
 .ordCard .trackingCard{margin-top:0}
 .ordCard .reviewItemBtn{margin:2px 0 6px}
 @media(prefers-reduced-motion:reduce){.ordTrack i.now{animation:none}}
+
+/* Keep the order feed calm: the full progress scene is reserved for the order detail view. */
+html .shop.ordersPage .ordCard .ordTrack,
+html .shop.ordersPage .ordCard .ordItems,
+html .shop.ordersPage .ordCard .trackingCard{display:none!important}
+html .shop.ordersPage .ordCard{gap:10px;padding:15px 16px;margin-bottom:10px;border-radius:18px}
+html .shop.ordersPage .ordCard .ordFoot{padding-top:9px}
+html .shop.ordersPage .ordCard .ordActions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+html .shop.ordersPage .ordCard .ordActions>.ordViewBtn{grid-column:1/-1}
