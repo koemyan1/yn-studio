@@ -353,3 +353,16 @@
 .cdPage .cdOrderSummaryEnd>span:last-child { display:inline!important; font-size:0; }
 .cdPage .cdOrderSummaryEnd>span:last-child span { font-size:18px; }
 .cdPage .cdOrderSummary::before { content:"CD order"; color:var(--ink,#241b35); font-size:14px; font-weight:800; }
+
+/* Ready-made CD product details: preview first, then add to the unified cart. */
+.cdProductDetails{max-height:min(90dvh,900px);overflow:auto;overscroll-behavior:contain}
+.cdProductDetails .cdHero{margin:8px 0 14px}
+.cdDetailDescription{margin:12px 2px;color:var(--muted,#776f86);line-height:1.6;white-space:pre-wrap}
+.cdDetailQty,.cdDetailTotal{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-top:1px solid var(--svc-line,#e9e2f4)}
+.cdDetailQty>div{display:flex;align-items:center;gap:14px}
+.cdDetailQty button{width:36px;height:36px;border:1px solid var(--svc-line,#e9e2f4);border-radius:10px;background:var(--card,#fff);color:var(--ink,#241b35);display:grid;place-items:center}
+.cdDetailQty button svg{width:17px;height:17px}
+.cdDetailQty span{min-width:20px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.cdDetailTotal{font-size:15px}
+.cdDetailTotal b{font-size:18px}
+.cdProductDetails>.svcPrimary{width:100%;margin-top:10px}
