@@ -67,7 +67,6 @@ export default function MangaPage({ Top, Nav }: Chrome) {
       <Top title={tr('Manga collection', 'បណ្ណាល័យមង្ហា')} back />
       <section className="mgHero">
         <div className="mgHeroGlow" />
-        <div className="mgHeroEyebrow">YN STUDIO · MANGA STORE</div>
         <h1>{tr('Your next story starts here.', 'រឿងបន្ទាប់របស់អ្នកចាប់ផ្តើមនៅទីនេះ។')}</h1>
         <p>{tr('Explore your favourites, collect the volumes you love, and check out in one go.', 'ស្វែងរករឿងដែលអ្នកចូលចិត្ត ប្រមូលភាគដែលអ្នកចង់បាន ហើយទូទាត់ក្នុងពេលតែមួយ។')}</p>
         <div className="mgHeroMeta"><span>12,000 ៛ <small>/ {tr('volume', 'ភាគ')}</small></span><button type="button" className="mgCartButton" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/>{tr('Cart', 'កន្ត្រក')}<b>{quantity}</b></button></div>

@@ -116,3 +116,17 @@
 @media(max-width:420px){.mangaPage .mgShopGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.mangaPage .mgCard{padding:7px;border-radius:15px}.mangaPage .mgCard .mgCover,.mangaPage .mgCard .mgPlaceholder{height:190px}.mgCartPanel{padding:17px;border-radius:22px}.mgCartLine{grid-template-columns:52px minmax(0,1fr) auto;gap:9px}.mgCartLine>img{width:52px;height:68px}}
 .mangaPage .mgAddLabel{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;padding:8px 9px;border-radius:10px;background:#f1eaff;color:#6d28d9;font-size:11px;font-weight:900}
 .mgAdminOrders{margin:0 0 18px}.mgAdminOrder{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line,#eee)}.mgAdminOrder>div{display:grid;gap:3px;min-width:0}.mgAdminOrder small{font-size:11px;color:var(--muted,#776f86);overflow-wrap:anywhere}.mgAdminOrder>strong{white-space:nowrap;font-size:13px}@media(max-width:520px){.mgAdminOrder{grid-template-columns:minmax(0,1fr) auto}.mgAdminOrder .mgPaid{grid-column:2;justify-self:end}}
+
+/* Final storefront sizing + lighter manga styling */
+.mangaPage .mgHero{color:#332b3d;background:linear-gradient(120deg,#f7f1e8 0%,#f3e9e4 52%,#eee8f6 100%);border:1px solid #e8dfe5;box-shadow:0 16px 38px -30px rgba(66,45,65,.35)}
+.mangaPage .mgHero p{color:#62596a}
+.mangaPage .mgHeroGlow{background:#e6b9c9;opacity:.35}
+.mangaPage .mgCartButton{background:#fff;border-color:#e7dce5;color:#51465a;backdrop-filter:none}
+.mangaPage .mgCartButton b{background:#78658c;color:#fff}
+.mangaPage .mgHeroMeta>span{color:#51465a}
+.mangaPage .mgHeroMeta>span small{color:#746a7b}
+.mangaPage .mgCard .mgCover,.mangaPage .mgCard .mgPlaceholder{width:100%;height:220px;min-height:220px;max-height:220px;aspect-ratio:auto;object-fit:contain;object-position:center;background:#f3f0f4;border-radius:12px}
+.mangaPage .mgCard::after{height:220px;aspect-ratio:auto;border-radius:12px}
+@media(max-width:420px){.mangaPage .mgCard .mgCover,.mangaPage .mgCard .mgPlaceholder{height:220px;min-height:220px;max-height:220px}.mangaPage .mgCard::after{height:220px}}
+/* Fill the same fixed cover frame for every uploaded manga image. */
+.mangaPage .mgCard .mgCover{object-fit:cover}

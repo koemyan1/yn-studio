@@ -727,9 +727,10 @@ function cdStepIcon(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
   return f === 'pickup' ? <Store /> : <Truck />;
 }
 function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const image: string | undefined = o.choices.map(x => x?.image_url).find(u => typeof u === 'string' && u.startsWith('https://'));
   const printed = /picture/i.test(o.price_label || '');
-  const art = o.choices.find(x => x?.group_id === 'cd')?.art;          // a ready-made CD: the disc picture and the framing the admin chose, frozen on the order
+  const art = o.choices.find(x => x?.group_id === 'cd')?.art;
   const artDisc: string | undefined = typeof art?.disc_image_url === 'string' && art.disc_image_url.startsWith('https://') ? art.disc_image_url : undefined;
   const at = Math.max(0, CD_STEPS.indexOf(o.status as any));
   const cancelled = o.status === 'cancelled';
@@ -742,32 +743,41 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
     : unpaid ? (wait ? tr('Waiting for payment', 'រង់ចាំការទូទាត់') : tr('Expired', 'ផុតកំណត់'))
     : cdStepLabel(CD_STEPS[at], o.fulfilment);
   return (
-    <li className={'cdTicket tone-' + tone}>
-      <div className="cdTicketHero">
-        <span className="cdTicketChip"><i aria-hidden="true" />{chip}</span>
-        <span className="cdTicketNo">{svcNo(o.id)}</span>
-        <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} frame={toFrame(art?.cover_frame)} discImage={artDisc} discFrame={toFrame(art?.disc_frame)} label={o.price_label} /></div>
-      </div>
-      <div className="cdTicketBody">
-        <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
-        <small className="cdTicketDate">{new Date(o.created_at).toLocaleDateString()}</small>
-        {making || done ? (
-          <ol className="cdLine" aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
-            {CD_STEPS.map((s, i) => (
-              <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
-                <i aria-hidden="true">{i < at ? <Check /> : cdStepIcon(s, o.fulfilment)}</i>
-                <div><b>{cdStepLabel(s, o.fulfilment)}</b>{i === at && <small>{cdStepHint(s, o.fulfilment)}</small>}</div>
+    <li className={'cdTicket cdTicketCompact tone-' + tone}>
+      <button type="button" className="cdOrderSummary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+        <span className="cdOrderSummaryArt"><AlbumArt size="sm" image={image} discPrint={printed} frame={toFrame(art?.cover_frame)} discImage={artDisc} discFrame={toFrame(art?.disc_frame)} label={o.price_label} /></span>
+        <span className="cdOrderSummaryMain">
+          <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
+          <small>{svcNo(o.id)} · {new Date(o.created_at).toLocaleDateString()}</small>
+          <span className={'cdOrderStatus tone-' + tone}>{chip}</span>
+        </span>
+        <span className="cdOrderSummaryEnd"><b>{money(o.total)}</b><span>{expanded ? tr('Hide', 'បិទ') : tr('View', 'មើល')} <span aria-hidden="true">{expanded ? '⌃' : '⌄'}</span></span></span>
+      </button>
+      {expanded && <div className="cdTicketExpanded">
+        <div className="cdTicketHero">
+          <span className="cdTicketChip"><i aria-hidden="true" />{chip}</span>
+          <span className="cdTicketNo">{svcNo(o.id)}</span>
+          <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} frame={toFrame(art?.cover_frame)} discImage={artDisc} discFrame={toFrame(art?.disc_frame)} label={o.price_label} /></div>
+        </div>
+        <div className="cdTicketBody">
+          <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
+          <small className="cdTicketDate">{new Date(o.created_at).toLocaleDateString()}</small>
+          {making || done ? <ol className="cdLine" aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
+            {CD_STEPS.map((step, i) => (
+              <li key={step} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+                <i aria-hidden="true">{i < at ? <Check /> : cdStepIcon(step, o.fulfilment)}</i>
+                <div><b>{cdStepLabel(step, o.fulfilment)}</b>{i === at && <small>{cdStepHint(step, o.fulfilment)}</small>}</div>
               </li>
             ))}
-          </ol>
-        ) : null}
-        {cancelled && o.cancel_reason && <p className="ssHint cdOrderNote">{o.cancel_reason}{o.refund_status === 'refunded' ? ' · ' + tr('Refunded', 'បានសងប្រាក់វិញ') : ''}</p>}
-      </div>
-      <div className="cdTicketFoot">
-        <span className="cdOrderQty">{o.quantity} × CD</span>
-        <span className="cdOrderTotal">{money(o.total)}</span>
-        {wait && <button type="button" className="cdOrderPay" onClick={() => onPay(o.id)}>{tr('Pay now', 'បង់ឥឡូវនេះ')} · {money(o.total)}</button>}
-      </div>
+          </ol> : null}
+          {cancelled && o.cancel_reason && <p className="ssHint cdOrderNote">{o.cancel_reason}{o.refund_status === 'refunded' ? ' · ' + tr('Refunded', 'បានសងប្រាក់វិញ') : ''}</p>}
+        </div>
+        <div className="cdTicketFoot">
+          <span className="cdOrderQty">{o.quantity} × CD</span>
+          <span className="cdOrderTotal">{money(o.total)}</span>
+          {wait && <button type="button" className="cdOrderPay" onClick={() => onPay(o.id)}>{tr('Pay now', 'បង់ឥឡូវនេះ')} · {money(o.total)}</button>}
+        </div>
+      </div>}
     </li>
   );
 }
