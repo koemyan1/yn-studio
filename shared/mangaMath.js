@@ -1,9 +1,9 @@
 // Manga catalogue constants and filename ordering. Page counts remain in the DB only for compatibility.
 export const DEFAULT_PAGES = 180;
-export const DEFAULT_VOLUME_PRICE = 12000;
+export const DEFAULT_VOLUME_PRICE = 3;
 export const MAX_PAGES = 2000; // legacy compatibility constant; no longer exposed in the admin UI.
 
-/** Every manga volume has one fixed price, independent of its legacy page-count field. */
+/** Every manga volume has one fixed USD price, independent of its legacy page-count field. */
 export function volumePrice(_pages) { return DEFAULT_VOLUME_PRICE; }
 
 /** Legacy page sanitizer retained for older imports; page counts are no longer admin-editable. */

@@ -149,7 +149,12 @@ export function findProductPhoto(): HTMLImageElement | null {
    If the photo has been scrolled off-screen, the copy starts just above `fromBtn` instead.
    `landed` resolves when the photo arrives (or at once when nothing can be animated);
    `cancel()` fades the copy out, used if adding to the cart fails. */
+let activeFlyCancel: (() => void) | null = null;
+
 export function flyToCart(photo: HTMLImageElement | null, fromBtn?: Element | null): Fly {
+  // Rapid taps replace the previous flight instead of stacking duplicate flying images.
+  activeFlyCancel?.();
+  activeFlyCancel = null;
   const none: Fly = { landed: Promise.resolve(), cancel() {} };
   if (typeof document === 'undefined' || reduced() || !photo) return none;
 
@@ -187,9 +192,11 @@ export function flyToCart(photo: HTMLImageElement | null, fromBtn?: Element | nu
   document.body.appendChild(el);
 
   let raf = 0, done = false, finish = () => {};
+  const cancelActive = () => { if (done) return; cancelAnimationFrame(raf); finish(); };
   const landed = new Promise<void>(res => {
-    finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); el.remove(); res(); };
+    finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); el.remove(); if (activeFlyCancel === cancelActive) activeFlyCancel = null; res(); };
   });
+  activeFlyCancel = cancelActive;
   const D = 720, t0 = performance.now();
   const step = (now: number) => {
     const k = Math.min(1, (now - t0) / D);
@@ -208,12 +215,6 @@ export function flyToCart(photo: HTMLImageElement | null, fromBtn?: Element | nu
 
   return {
     landed,
-    cancel() {
-      if (done) return;
-      cancelAnimationFrame(raf);
-      el.style.transition = 'opacity .18s';
-      el.style.opacity = '0';
-      window.setTimeout(finish, 200);
-    },
+    cancel: cancelActive,
   };
 }

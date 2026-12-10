@@ -4,13 +4,13 @@ import { supabase } from './supabase';
 import { tr } from './lang';
 import './manga.css';
 
-/* Customer manga catalog. `onPick` adds the selected volume to the independent manga cart. */
+/* Customer manga catalogue. `onPick` adds the selected volume to the normal marketplace cart. */
 
 export type MangaVol = { volume_id: string; series_id: string; title: string; author: string; vol_no: number; cover_url: string; pages: number; price: number };
 
-const riel = (_n: number) => '12,000 ៛';
+const priceText = (_n: number) => '$3.00';
 
-export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
+export function MangaShop({ onPick, addingId }: { onPick?: (v: MangaVol, source?: HTMLElement | null) => void; addingId?: string | null }) {
   const [rows, setRows] = useState<MangaVol[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -25,7 +25,7 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
       if (r.error) setErr(r.error.message);
       else setRows(((r.data || []) as any[]).map(x => ({
         ...x, volume_id: x.volume_id || `series-${x.series_id}`, vol_no: Number(x.vol_no) || 0,
-        cover_url: x.cover_url || '', pages: Number(x.pages) || 180, price: 12000,
+        cover_url: x.cover_url || '', pages: Number(x.pages) || 180, price: x.volume_id ? 3 : 0,
       })) as MangaVol[]);
       setLoading(false);
     };
@@ -51,10 +51,10 @@ export function MangaShop({ onPick }: { onPick?: (v: MangaVol) => void }) {
         <h2 style={{ margin: '0 0 12px' }}>{current[0].title}</h2>
         <div className="mgShopGrid">
           {current.map((v, i) => (
-            <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick && v.vol_no > 0 && v.price > 0 ? 'pointer' : 'default' }} onClick={() => onPick?.(v)} disabled={!onPick || !(v.vol_no > 0 && v.price > 0)}>
+            <button key={v.volume_id} className="mgCard" style={{ ['--i' as any]: Math.min(i, 14), cursor: onPick && v.vol_no > 0 && v.price > 0 ? 'pointer' : 'default' }} onClick={e => onPick?.(v, e.currentTarget)} disabled={!onPick || !(v.vol_no > 0 && v.price > 0) || addingId === v.volume_id}>
               {v.cover_url ? <img className="mgCover" src={v.cover_url} alt={`${v.title} vol ${v.vol_no}`} loading="lazy" draggable={false} /> : <div className="mgCover mgPlaceholder">{tr('No picture yet', 'មិនទាន់មានរូប')}</div>}
               {v.vol_no > 0 ? <b>Vol {v.vol_no}</b> : <b>{v.title}</b>}
-              {v.price > 0 ? <><span className="mgPrice">{riel(v.price)}</span><span className="mgAddLabel"><ShoppingBag size={13}/> {tr('Add to cart', 'បន្ថែមទៅកន្ត្រក')}</span></> : <small>{tr('Price coming soon', 'តម្លៃនឹងមកដល់ឆាប់ៗ')}</small>}
+              {v.price > 0 ? <><span className="mgPrice">{priceText(v.price)}</span><span className="mgAddLabel"><ShoppingBag size={13}/> {addingId === v.volume_id ? tr('Adding…', 'កំពុងបន្ថែម…') : tr('Add to cart', 'បន្ថែមទៅកន្ត្រក')}</span></> : <small>{tr('Price coming soon', 'តម្លៃនឹងមកដល់ឆាប់ៗ')}</small>}
             </button>
           ))}
         </div>

@@ -6,7 +6,7 @@ import { prepareCover } from './mangaCover';
 import { MANGA_SEED, cleanTitle, sortVolumes } from '../shared/mangaMath.js';
 import './manga.css';
 
-/* Admin -> Manga. Volume prices are fixed by the database at 12,000៛. */
+/* Admin -> Manga. Manga volumes use the unified USD storefront price: $3.00 each. */
 
 type Shell = React.ComponentType<{ title: string; children: React.ReactNode }>;
 type Series = { id: string; title: string; author: string; enabled: boolean; sort_order: number };
@@ -59,7 +59,7 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
   });
   async function addVolumeRows(seriesId: string, from: number, count: number) {
     const rows = Array.from({ length: Math.max(0, Math.min(200, count)) }, (_, i) => ({
-      series_id: seriesId, vol_no: from + i, pages: 180, price: 12000
+      series_id: seriesId, vol_no: from + i, pages: 180, price: 3
     }));
     if (!rows.length) return;
     const r = await supabase.from('manga_volumes').upsert(rows, { onConflict: 'series_id,vol_no', ignoreDuplicates: true });
@@ -170,9 +170,9 @@ export function AdminManga({ Shell }: { Shell: Shell }) {
       {loading && <p className="muted">Loading…</p>}
       {!loading && (
         <>
-          <section className="panel mgAdminOrders"><div className="sectionHead"><div><span className="eyebrow">CUSTOMER CHECKOUTS</span><h2>Manga orders</h2></div><b>{paidOrders.length}</b></div>{paidOrders.map(o => <article className="mgAdminOrder" key={o.id}><div><b>{o.order_number}</b><small>{new Date(o.created_at).toLocaleString()} · {o.quantity} volume(s)</small><small>{(Array.isArray(o.items) ? o.items : []).map((x: any) => `${x.title} Vol ${x.vol_no}`).join(' · ')}</small></div><strong>{Number(o.total_khr || 0).toLocaleString('en-US')} ៛</strong><span className="mgPaid">{o.payment_status}</span></article>)}{!paidOrders.length && <p className="muted">No paid manga orders yet. Customer orders appear here after the manga cart SQL is installed.</p>}</section>
+          <section className="panel mgAdminOrders"><div className="sectionHead"><div><span className="eyebrow">LEGACY ORDER HISTORY</span><h2>Previous Manga orders</h2></div><b>{paidOrders.length}</b></div>{paidOrders.map(o => <article className="mgAdminOrder" key={o.id}><div><b>{o.order_number}</b><small>{new Date(o.created_at).toLocaleString()} · {o.quantity} volume(s)</small><small>{(Array.isArray(o.items) ? o.items : []).map((x: any) => `${x.title} Vol ${x.vol_no}`).join(' · ')}</small></div><strong>{Number(o.total_khr || 0).toLocaleString('en-US')} ៛</strong><span className="mgPaid">{o.payment_status}</span></article>)}{!paidOrders.length && <p className="muted">Older Riel-wallet Manga orders remain listed here. New $3.00 Manga purchases appear in Admin → Orders with the rest of the marketplace orders.</p>}</section>
           <div className="mgTop">
-            <p className="muted" style={{ margin: 0 }}>Bulk-select cover pictures to fill existing empty volumes in filename order. Every manga volume is fixed at 12,000៛.</p>
+            <p className="muted" style={{ margin: 0 }}>Bulk-select cover pictures to fill existing empty volumes in filename order. Every manga volume is $3.00 and is paid in the normal marketplace checkout.</p>
             <span className="bcaRow" style={{ display: 'flex', gap: 8 }}>
               <button className="secondary" disabled={!!busy} onClick={seedPopular}><Sparkles size={16} />Add popular manga</button>
               <button disabled={!!busy} onClick={() => setAdding({ title: '', author: '', volumes: '1' })}><Plus size={16} />Add manga</button>
@@ -296,7 +296,7 @@ function VolCard({ v, s, busy, onUpload, onRenumber, onPatch, onDelete }: { v: V
       {editing && <div className="mgVolEdit"><label>New volume number<input type="number" min={1} step={1} inputMode="numeric" value={number} disabled={busy} onChange={e => setNumber(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { onRenumber(number); setEditing(false); } }} /></label><div className="mgVolEditActions"><button type="button" className="secondary" disabled={busy} onClick={() => { setEditing(false); setNumber(String(v.vol_no)); }}>Cancel</button><button type="button" disabled={busy || !/^\d+$/.test(number.trim()) || !Number.isSafeInteger(Number(number)) || Number(number) < 1} onClick={() => { onRenumber(number); setEditing(false); }}>Save</button></div></div>}
       <label className="secondary mgCoverPick"><ImagePlus size={13} />{has ? 'Change picture' : 'Add picture'}
         <input hidden type="file" accept="image/*" disabled={busy} onChange={e => { onUpload(e.target.files?.[0] || null); e.target.value = ''; }} /></label>
-      <div className="mgFixedPrice"><span>Fixed price</span><b>12,000 ៛</b></div>
+      <div className="mgFixedPrice"><span>Fixed price</span><b>$3.00 USD</b></div>
       <div className="mgRow">
         <button className="secondary" disabled={busy} onClick={() => onPatch({ enabled: !v.enabled })} aria-label={v.enabled ? 'Hide' : 'Show'}>{v.enabled ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}</button>
         {!v.enabled && <small>Hidden</small>}

@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { volumePrice, volFromName, cleanPages, sortVolumes, MANGA_SEED, MAX_PAGES, DEFAULT_PAGES, DEFAULT_VOLUME_PRICE } from '../shared/mangaMath.js';
 
-test('manga volume price is fixed at 12,000 riel regardless of legacy page count', () => {
-  for (const pages of [undefined, null, 0, 1, 180, 186, 200, 2000, -1, 'invalid']) assert.equal(volumePrice(pages), 12000);
-  assert.equal(DEFAULT_VOLUME_PRICE, 12000);
+test('manga volume price is fixed at $3.00 USD regardless of legacy page count', () => {
+  for (const pages of [undefined, null, 0, 1, 180, 186, 200, 2000, -1, 'invalid']) assert.equal(volumePrice(pages), 3);
+  assert.equal(DEFAULT_VOLUME_PRICE, 3);
 });
 test('legacy internal page default remains 180 and page sanitizer remains compatible', () => {
   assert.equal(DEFAULT_PAGES, 180);
@@ -55,19 +55,19 @@ test('admin manga no longer exposes page-count or manual price inputs and preser
   assert.match(admin, /putCover\(s, v, f, true\)/);
 });
 
-test('manga cart checkout: server prices enabled volumes, charges the Riel wallet atomically, and keeps orders owner-readable', async () => {
+test('Manga uses the unified USD cart and preserves legacy orders', async () => {
   const { readFile } = await import('node:fs/promises');
-  const sql = await readFile(new URL('../supabase/sql/supabase-manga-cart-wallet.sql', import.meta.url), 'utf8');
+  const sql = await readFile(new URL('../supabase/sql/supabase-unified-manga-cd-cart.sql', import.meta.url), 'utf8');
   const page = await readFile(new URL('../src/MangaPage.tsx', import.meta.url), 'utf8');
-  assert.match(sql, /create table if not exists public\.manga_orders/i);
-  assert.match(sql, /manga_is_admin\(\)/i);
-  assert.match(sql, /cardinality\(p_volume_ids\)/i);
-  assert.match(sql, /12000/i);
-  assert.match(sql, /balance_khr/i);
-  assert.match(sql, /for update/i);
-  assert.match(sql, /wallet_transactions/i);
-  assert.match(sql, /revoke all on function public\.manga_checkout_with_wallet/i);
-  assert.match(page, /manga_checkout_with_wallet/);
-  assert.match(page, /mgCartPanel/);
+  const shop = await readFile(new URL('../src/MangaShop.tsx', import.meta.url), 'utf8');
+  assert.match(sql, /item_type in \('product','manga','cd'\)/i);
+  assert.match(sql, /v_unit := 3\.00/i);
+  assert.match(sql, /public\.manga_volumes/i);
+  assert.match(sql, /public\.cd_products/i);
+  assert.match(sql, /public\.yn_place_order/i);
+  assert.match(sql, /item_details/i);
+  assert.match(page, /addUnifiedCatalogItem/);
+  assert.doesNotMatch(page, /manga_checkout_with_wallet|mgCartPanel|mgCartShade/);
   assert.match(page, /manga_orders/);
+  assert.match(shop, /\$3\.00/);
 });

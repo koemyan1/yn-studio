@@ -12,6 +12,7 @@ import type { Api, MyOrder, PayProps } from './ServiceOrder';
 import { CdPaidScreen, CdPayOrder, PayMethodPicker, payServiceWithWallet, resolveMethod, useWalletUsd, walletCovers } from './CdPay';
 import type { PayMethod, WalletPaid } from './CdPay';
 import { AlbumArt, FRAME0, FrameEditor, clampFrame, isMoved, round3, toFrame, useImageAspect } from './albumArt';
+import { addUnifiedCatalogItem } from './unifiedCart';
 import type { Frame } from './albumArt';
 import './serviceShop.css';
 import './cd.css';
@@ -689,7 +690,7 @@ export function CdOrderSheet({ api, PayModal, bakongOn, onClose, onChanged }: { 
 /* ============================================ the page ============================================ */
 
 type Chrome = {
-  Top: React.ComponentType<{ title?: string; back?: boolean }>; Nav: React.ComponentType;
+  Top: React.ComponentType<{ title?: string; back?: boolean; cart?: boolean }>; Nav: React.ComponentType;
   api?: Api; bakongOn?: boolean | null; PayModal?: React.ComponentType<PayProps>;
 };
 
@@ -788,6 +789,8 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   const [sheet, setSheet] = useState<Mode | null>(null);
   const [orders, setOrders] = useState<CdOrder[]>([]);
   const [payOrder, setPayOrder] = useState<{ id: string; total: number } | null>(null);
+  const [addingProductId, setAddingProductId] = useState<string | null>(null);
+  const [cartError, setCartError] = useState('');
   const loadOrders = useCallback(() => { fetchCdOrders().then(setOrders).catch(() => {}); }, []);
   useEffect(() => { loadOrders(); }, [loadOrders]);
   useOrderLive(loadOrders);
@@ -802,7 +805,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   return (
     <>
       <main className="shop svcPage cdPage">
-        <Top title={tr('CD service', 'សេវាស៊ីឌី')} back />
+        <Top title={tr('CD service', 'សេវាស៊ីឌី')} back cart />
 
         <section className="cdIntro" aria-labelledby="cdTitle">
           <div className="cdStage" aria-hidden="true">
@@ -817,8 +820,9 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
 
         {data === undefined && <p className="wgNote">{tr('Loading…', 'កំពុងផ្ទុក…')}</p>}
         {data !== undefined && !on && <p className="svcOk cdOff" role="status">{tr('The CD service is not available right now. Please check again soon.', 'សេវាស៊ីឌីមិនទាន់អាចប្រើបានទេ។ សូមត្រឡប់មកមើលម្ដងទៀតឆាប់ៗ។')}</p>}
-        {on && bakongOn === false && <p className="saNote cdNote">{tr('KHQR is not available right now. You can still pay from your wallet.', 'KHQR មិនទាន់អាចប្រើបានទេ។ អ្នកនៅតែអាចបង់ពីកាបូបរបស់អ្នកបាន។')}</p>}
+        
         {on && note && <p className="saNote cdNote">{note}</p>}
+        {cartError && <p className="notice">{cartError}</p>}
 
         {on && data && (
           <ul className="cdGrid">
@@ -835,11 +839,11 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
             )}
             {showReady && data.products.map(p => (
               <li key={p.id}>
-                <button type="button" className="cdProduct" disabled={!canPay} onClick={() => setSheet({ kind: 'ready', product: p })}>
+                <button type="button" className="cdProduct" disabled={addingProductId === p.id} onClick={async e => { if (addingProductId) return; setAddingProductId(p.id); setCartError(''); try { await addUnifiedCatalogItem({ kind: 'cd', refId: p.id, price: Number(p.price), snapshot: { name: loc(p.title_en, p.title_km), title_en: p.title_en, title_km: p.title_km, artist: p.artist, description_en: p.desc_en, description_km: p.desc_km, image: p.image_url || p.disc_image_url || '', image_url: p.image_url, disc_image_url: p.disc_image_url, songs: p.songs, tracklist: p.tracklist, cover_frame: p.cover_frame, disc_frame: p.disc_frame, currency: 'USD' }, source: e.currentTarget }); } catch (x: any) { setCartError(x?.message || tr('Could not add this CD. Please try again.', 'មិនអាចបន្ថែមស៊ីឌីនេះបានទេ។')); } finally { setAddingProductId(null); } }}>
                   <AlbumArt size="sm" spin image={p.image_url || undefined} frame={toFrame(p.cover_frame)} discImage={p.disc_image_url || undefined} discFrame={toFrame(p.disc_frame)} label={loc(p.title_en, p.title_km)} />
                   <b>{loc(p.title_en, p.title_km)}</b>
                   {p.artist && <small>{p.artist}</small>}
-                  <span className="cdPrice">{money(p.price)}</span>
+                  <span className="cdPrice">{addingProductId === p.id ? tr('Adding…', 'កំពុងបន្ថែម…') : `${tr('Add to cart', 'បន្ថែមទៅកន្ត្រក')} · ${money(p.price)}`}</span>
                 </button>
               </li>
             ))}
