@@ -147,3 +147,4 @@ These scripts are included in the repository but are not part of the numbered se
 | 47m | `supabase-manga-cart-wallet.sql` | NEW: independent manga basket + secure Riel-wallet checkout and admin order list. Run after `supabase-manga.sql`, `supabase-manga-fixed-price-renumber.sql`, and `supabase-wallet-separate-riel.sql`. |
 
 | Unified Manga + CD cart | `supabase-unified-manga-cd-cart.sql` | Run after the existing marketplace, Manga, CD, wallet, and `supabase-server-side-order.sql` setup. Adds Manga volumes and ready-made CDs to the normal cart/order_items flow; all are paid together by the normal Wallet or KHQR checkout. Sets Manga to $3.00 USD per volume. Keeps legacy `manga_orders` and `service_orders` rows intact. |
+| Ready-made CD customer options | `supabase-cd-customer-options.sql` | Run immediately after `supabase-unified-manga-cd-cart.sql`. Enforces $1.50 case-only, $4.00 disc-only, and $5.00 case + disc pricing server-side. |

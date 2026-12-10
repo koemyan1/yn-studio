@@ -19,3 +19,8 @@ The regular `/checkout` page remains the only checkout for regular products, Man
 ## CD scope
 
 Admin-managed ready-made CDs are added to the unified marketplace cart. The existing “Make my own album” workflow remains a custom production service because it captures customer-uploaded artwork, song lists, cover choices, and fulfilment instructions; its service-order workflow and historical orders are retained.
+
+
+## Ready-made CD contents and pricing
+
+After the unified cart migration, run `supabase/sql/supabase-cd-customer-options.sql`. Customers choose album case only ($1.50), disc only ($4.00), or both ($5.00) from the CD detail view. The selected part is reflected in the preview, stored separately in the unified cart, and repriced by the server during order creation. See `docs/setup/CD-CUSTOMER-OPTIONS.md`.

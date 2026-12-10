@@ -366,3 +366,27 @@
 .cdDetailTotal{font-size:15px}
 .cdDetailTotal b{font-size:18px}
 .cdProductDetails>.svcPrimary{width:100%;margin-top:10px}
+
+
+/* Customer-selected ready-made CD contents: the preview mirrors the exact option being purchased. */
+.cdAlbum.mode-case{aspect-ratio:1/1!important}
+.cdAlbum.mode-case .cdAlbDisc{display:none!important}
+.cdAlbum.mode-case .cdSleeve{left:16.5%;top:0;width:67%;}
+.cdAlbum.mode-disc{aspect-ratio:1/1!important}
+.cdAlbum.mode-disc .cdSleeve{display:none!important}
+.cdAlbum.mode-disc .cdAlbDisc{display:block;left:16.5%;top:0;width:67%;transform:none!important;animation:none!important}
+.cdAlbum.mode-disc .cdD2{animation-play-state:running}
+.cdOptionPicker{display:grid;gap:9px;margin:14px 0}
+.cdOptionPicker h4{margin:0;font-size:14px}
+.cdOptionChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.cdOptionChoices button{display:grid;gap:5px;align-content:center;min-height:66px;padding:9px 6px;border:1px solid var(--svc-line,#e9e2f4);border-radius:12px;background:var(--card,#fff);color:var(--ink,#241b35);font:inherit;text-align:center;cursor:pointer}
+.cdOptionChoices button span{font-size:11px;line-height:1.25}
+.cdOptionChoices button b{font-size:14px}
+.cdOptionChoices button.active{border:2px solid #0b7f72;background:rgba(11,127,114,.08);padding:8px 5px}
+@media(max-width:380px){.cdOptionChoices{grid-template-columns:1fr}.cdOptionChoices button{min-height:48px;grid-template-columns:1fr auto;text-align:left;padding:10px 12px}}
+
+/* CD item artwork inside the unified cart uses the same square preview as the detail selector. */
+.cartCdImage .cdAlbum{width:100%;height:100%;aspect-ratio:1/1;max-width:none;max-height:none;margin:0;overflow:hidden}
+.cartCdImage .cdAlbum.mode-both{aspect-ratio:1/1}
+.cartCdImage .cdAlbum .cdSleeve{width:67%;height:auto;aspect-ratio:1}
+.cartCdImage .cdAlbum .cdAlbDisc{width:63%;height:auto;aspect-ratio:1}

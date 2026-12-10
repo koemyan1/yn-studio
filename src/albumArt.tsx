@@ -76,9 +76,10 @@ export type AlbumPart = 'cover' | 'disc';
  * `discImage` / `discFrame` = (ready-made CD) the disc has its OWN picture, framed on its own.
  * `onPick` = Admin: the sleeve and the disc become buttons (click one to edit it); `active` is the one being edited.
  */
-export function AlbumArt({ image, discPrint, frame, discImage, discFrame, spin, size = 'md', label, active, onPick }: {
+export function AlbumArt({ image, discPrint, frame, discImage, discFrame, spin, size = 'md', label, active, onPick, mode = 'both' }: {
   image?: string; discPrint?: boolean; frame?: Frame; discImage?: string; discFrame?: Frame;
   spin?: boolean; size?: 'sm' | 'md' | 'lg'; label?: string; active?: AlbumPart | null; onPick?: (p: AlbumPart) => void;
+  mode?: 'both' | 'case' | 'disc';
 }) {
   const discPic = discImage || (image && discPrint ? image : undefined);
   const discFr = discImage ? discFrame : frame;
@@ -88,7 +89,7 @@ export function AlbumArt({ image, discPrint, frame, discImage, discFrame, spin, 
     onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(p); } },
   } : { 'aria-hidden': true as const };
   return (
-    <div className={'cdAlbum ' + size + (spin ? ' spin' : '') + (onPick ? ' edit' : '')} role={onPick ? 'group' : 'img'} aria-label={label || tr('CD', 'ស៊ីឌី')}>
+    <div className={'cdAlbum ' + size + ' mode-' + mode + (spin ? ' spin' : '') + (onPick ? ' edit' : '')} role={onPick ? 'group' : 'img'} aria-label={label || tr('CD', 'ស៊ីឌី')}>
       <div className={'cdAlbDisc' + (active === 'disc' ? ' on' : '')} {...pick('disc', tr('Edit the disc picture', 'កែរូបភាពលើឌីស'))}>
         <div className={'cdD2' + (discPic ? ' pic' : '')}>
           {discPic && <FramedImg src={discPic} frame={discFr} />}

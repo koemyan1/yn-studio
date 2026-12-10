@@ -33,9 +33,13 @@ export async function addUnifiedCatalogItem(input: {
       cart = created.data;
     }
 
-    const { data: existing, error: findError } = await supabase.from('cart_items')
+    let findQuery = supabase.from('cart_items')
       .select('id,quantity').eq('cart_id', cart.id).eq('item_type', input.kind)
-      .eq('item_ref', input.refId).limit(1).maybeSingle();
+      .eq('item_ref', input.refId);
+    // The same ready-made CD can be purchased as case-only, disc-only, and both.
+    // Keep those choices as separate cart lines instead of merging unlike items.
+    if (input.kind === 'cd') findQuery = findQuery.eq('item_snapshot->>cd_option', String(input.snapshot.cd_option || 'both'));
+    const { data: existing, error: findError } = await findQuery.limit(1).maybeSingle();
     if (findError) throw findError;
     if (existing) {
       const updated = await supabase.from('cart_items').update({

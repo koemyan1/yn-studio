@@ -506,3 +506,19 @@ test('album art: wiring (SQL, admin designer, customer page, server read all agr
   assert.match(page, /group_id === 'cd'\)\?\.art/);
   assert.match(read('server/cdShop.js'), /cd_products\?enabled=eq\.true&select=\*/);   // select * keeps ordering working even before the SQL is run
 });
+
+
+test('ready-made CD customer options use fixed prices and preserve the selected preview', async () => {
+  const fs = await import('node:fs');
+  const cd = fs.readFileSync(new URL('../src/Cd.tsx', import.meta.url), 'utf8');
+  const art = fs.readFileSync(new URL('../src/albumArt.tsx', import.meta.url), 'utf8');
+  const cart = fs.readFileSync(new URL('../src/unifiedCart.ts', import.meta.url), 'utf8');
+  const sql = fs.readFileSync(new URL('../supabase/sql/supabase-cd-customer-options.sql', import.meta.url), 'utf8');
+  assert.match(cd, /cdOption === 'case' \? 1\.5 : cdOption === 'disc' \? 4 : 5/);
+  assert.match(cd, /mode=\{cdOption\}/);
+  assert.match(art, /mode\?: 'both' \| 'case' \| 'disc'/);
+  assert.match(cart, /item_snapshot->>cd_option/);
+  assert.match(sql, /when 'case' then 1\.50::numeric/);
+  assert.match(sql, /when 'disc' then 4\.00::numeric/);
+  assert.match(sql, /when 'both' then 5\.00::numeric/);
+});

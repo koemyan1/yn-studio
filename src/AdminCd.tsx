@@ -393,13 +393,13 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
   const isNew = !p;
   const [d, setD] = useState({
     title_en: p?.title_en || '', title_km: p?.title_km || '', artist: p?.artist || '',
-    songs: String(p?.songs ?? 0), tracklist: p?.tracklist || '', price: p ? String(p.price) : '', enabled: p ? !!p.enabled : true, image_url: p?.image_url || '',
+    songs: String(p?.songs ?? 0), tracklist: p?.tracklist || '', enabled: p ? !!p.enabled : true, image_url: p?.image_url || '',
     disc_image_url: p?.disc_image_url || '',
   });
   const [coverFrame, setCoverFrame] = useState<Frame>(toFrame(p?.cover_frame) || FRAME0);
   const [discFrame, setDiscFrame] = useState<Frame>(toFrame(p?.disc_frame) || FRAME0);
   const [busy, setBusy] = useState(false);
-  const bad = !d.title_en.trim() || !okMoney(d.price) || !(Number.isInteger(Number(d.songs || 0)) && Number(d.songs || 0) >= 0 && Number(d.songs || 0) <= 500);
+  const bad = !d.title_en.trim() || !(Number.isInteger(Number(d.songs || 0)) && Number(d.songs || 0) >= 0 && Number(d.songs || 0) <= 500);
   const set = (k: string, v: any) => setD(x => ({ ...x, [k]: v }));
   async function save() {
     if (bad || busy) return;
@@ -407,7 +407,7 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
     const row = {
       title_en: d.title_en.trim().slice(0, 120), title_km: d.title_km.trim().slice(0, 120), artist: d.artist.trim().slice(0, 120),
       songs: Math.trunc(numberOr(d.songs, 0)),
-      tracklist: d.tracklist.trim().slice(0, 6000), price: numberOr(d.price, 0), enabled: d.enabled, image_url: d.image_url,
+      tracklist: d.tracklist.trim().slice(0, 6000), price: 5, enabled: d.enabled, image_url: d.image_url,
     };
     const artUsed = !!d.disc_image_url || isMoved(coverFrame) || isMoved(discFrame);
     if (artUsed || (p && 'disc_image_url' in p)) Object.assign(row, { disc_image_url: d.disc_image_url, cover_frame: frameForSave(coverFrame), disc_frame: frameForSave(discFrame) });
@@ -427,7 +427,6 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
         <Field label="Title (English)"><input value={d.title_en} maxLength={120} onChange={e => set('title_en', e.target.value)} /></Field>
         <Field label="Title (Khmer)"><input value={d.title_km} maxLength={120} onChange={e => set('title_km', e.target.value)} /></Field>
         <Field label="Artist / singer"><input value={d.artist} maxLength={120} onChange={e => set('artist', e.target.value)} /></Field>
-        <Field label="Price per CD ($)"><input type="number" min={0} max={10000} step="0.01" inputMode="decimal" value={d.price} onChange={e => set('price', e.target.value)} /></Field>
         <Field label="Number of songs"><input type="number" min={0} max={500} step="1" inputMode="numeric" value={d.songs} onChange={e => set('songs', e.target.value)} /></Field>
       </div>
       <Field label="Song list (one song per line, optional)"><textarea rows={4} maxLength={6000} value={d.tracklist} onChange={e => set('tracklist', e.target.value)} /></Field>
@@ -437,7 +436,7 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
         {!isNew && onMove && <MoveBtns i={i} n={n} onMove={onMove} />}
         {!isNew && onDelete && <button className="danger" onClick={onDelete} aria-label="Delete CD"><Trash2 size={16} /></button>}
       </div>
-      {bad && <p className="ssHint">A CD needs a title and a price from 0 to 10000.</p>}
+      {bad && <p className="ssHint">A CD needs a title and a valid song count.</p>}
     </>
   );
   if (isNew) return <section className="saCard"><h3>Add a ready-made CD</h3>{form}</section>;
@@ -445,7 +444,7 @@ export function ProductEditor({ p, i = 0, n = 0, count, onSaved, onError, onMove
     <details className={'saCard' + (d.enabled ? '' : ' off')} style={d.enabled ? undefined : { opacity: 0.7 }}>
       <summary style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', listStyle: 'none' }}>
         {p.image_url ? <img className="cdaThumb" src={p.image_url} alt="" /> : <span className="cdaThumb" aria-hidden="true" />}
-        <span style={{ minWidth: 0, flex: 1 }}><b>{p.title_en}</b>{p.artist ? <> · {p.artist}</> : null}<br /><small className="muted">{money(p.price)}{p.songs ? ` · ${p.songs} songs` : ''}{p.enabled ? '' : ' · off'}</small></span>
+        <span style={{ minWidth: 0, flex: 1 }}><b>{p.title_en}</b>{p.artist ? <> · {p.artist}</> : null}<br /><small className="muted">$1.50 case · $4 disc · $5 both{p.songs ? ` · ${p.songs} songs` : ''}{p.enabled ? '' : ' · off'}</small></span>
       </summary>
       <div className="saPage" style={{ marginTop: 12 }}>{form}</div>
     </details>
