@@ -25,7 +25,7 @@ export async function addUnifiedCatalogItem(input: {
       .from('carts').select('id,created_at').eq('user_id', userId)
       .order('created_at', { ascending: true }).limit(1);
     if (cartError) throw cartError;
-    let cart = carts?.[0];
+    let cart: { id: any; created_at?: any } | undefined = carts?.[0];
     if (!cart) {
       const created = await supabase.from('carts').insert({ user_id: userId }).select('id').single();
       if (created.error) throw created.error;
