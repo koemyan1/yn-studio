@@ -20,3 +20,12 @@ html body .cdProductSheet .cdAlbum:not(.onlyCase) .cdD2{animation:cdTurn 5s line
 .cdBuyRow .svcPrimary{flex:1}
 .cdBuyTotal{font-size:20px;font-weight:800;color:var(--ink,#241b35);min-width:64px}
 @media (max-width:380px){.cdOpts{gap:6px}.cdOpt{padding:10px 4px}.cdOpt b{font-size:13px}}
+
+/* search box on the CD page */
+.cdSearch{position:relative;display:flex;align-items:center;margin:4px 0 14px}
+.cdSearch>svg{position:absolute;left:14px;width:18px;height:18px;color:#0b7f72;pointer-events:none}
+.cdSearch input{width:100%;min-height:46px;padding:0 44px 0 42px;border-radius:999px;border:2px solid rgba(11,127,114,.25);background:#fff;color:var(--ink,#241b35);font:inherit;font-size:16px;outline:none;transition:border-color .18s,box-shadow .18s;-webkit-appearance:none;appearance:none}
+.cdSearch input:focus{border-color:#0b7f72;box-shadow:0 0 0 3px rgba(11,127,114,.18)}
+.cdSearch input::-webkit-search-cancel-button{display:none}
+.cdSearch button{position:absolute;right:6px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#5f6b69;cursor:pointer;touch-action:manipulation}
+.cdSearch button svg{width:18px;height:18px}

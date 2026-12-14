@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, CreditCard, Disc, ImagePlus, Minus, Music, PackageCheck, Plus, Store, TicketPercent, Trash2, Truck, X } from 'lucide-react';
+import { Check, CreditCard, Disc, ImagePlus, Minus, Music, PackageCheck, Plus, Search, Store, TicketPercent, Trash2, Truck, X } from 'lucide-react';
 import { supabase } from './supabase';
 import { tr, useLang } from './lang';
 import { MAX_FILES, MAX_MB, FILE_ACCEPT, fileProblem, uploadPrivate } from './serviceFiles';
@@ -881,12 +881,15 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   const [orders, setOrders] = useState<CdOrder[]>([]);
   const [payOrder, setPayOrder] = useState<{ id: string; total: number } | null>(null);
   const [detail, setDetail] = useState<CdProduct | null>(null);
+  const [q, setQ] = useState('');
   const [cartError, setCartError] = useState('');
   const loadOrders = useCallback(() => { fetchCdOrders().then(setOrders).catch(() => {}); }, []);
   useEffect(() => { loadOrders(); }, [loadOrders]);
   useOrderLive(loadOrders);
 
   const showReady = !!data && data.settings.shop_enabled && data.products.length > 0;
+  const term = q.trim().toLowerCase();
+  const shownProducts = data ? data.products.filter(p => !term || [p.title_en, p.title_km, p.artist, p.tracklist].some(v => String(v || '').toLowerCase().includes(term))) : [];
   const showCustom = !!data && data.settings.custom_enabled && data.tiers.length > 0;
   // KHQR or the wallet: ordering is possible while at least the page knows whether KHQR is on (the sheet then offers what works)
   const canPay = !!(api && PayModal && bakongOn !== null && bakongOn !== undefined);
@@ -915,9 +918,17 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
         {on && note && <p className="saNote cdNote">{note}</p>}
         {cartError && <p className="notice">{cartError}</p>}
 
+        {on && data && showReady && (
+          <div className="cdSearch" role="search">
+            <Search aria-hidden="true" />
+            <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('Search CDs or artists', 'ស្វែងរក CD ឬអ្នកចម្រៀង')} aria-label={tr('Search CDs or artists', 'ស្វែងរក CD ឬអ្នកចម្រៀង')} enterKeyHint="search" autoComplete="off" />
+            {q && <button type="button" onClick={() => setQ('')} aria-label={tr('Clear search', 'សម្អាតការស្វែងរក')}><X /></button>}
+          </div>
+        )}
+
         {on && data && (
           <ul className="cdGrid">
-            {showCustom && (
+            {showCustom && !term && (
               <li>
                 <button type="button" className="cdProduct cdMake" disabled={!canPay} onClick={() => setSheet({ kind: 'custom' })} aria-label={tr('Make my own album', 'បង្កើតអាល់ប៊ុមរបស់ខ្ញុំ')}>
                   <span className="cdMakeArt">
@@ -928,7 +939,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
                 </button>
               </li>
             )}
-            {showReady && data.products.map(p => (
+            {showReady && shownProducts.map(p => (
               <li key={p.id}>
                 <button type="button" className="cdProduct" onClick={() => setDetail(p)} aria-haspopup="dialog">
                   <AlbumArt size="sm" spin image={p.image_url || undefined} frame={toFrame(p.cover_frame)} discImage={p.disc_image_url || undefined} discFrame={toFrame(p.disc_frame)} label={loc(p.title_en, p.title_km)} />
@@ -940,6 +951,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
             ))}
           </ul>
         )}
+        {on && showReady && term && !shownProducts.length && <p className="wgNote" role="status">{tr('No CDs match your search.', 'រកមិនឃើញ CD ដែលត្រូវនឹងការស្វែងរករបស់អ្នកទេ។')}</p>}
 
         {orders.length > 0 && (
           <section className="cdMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
