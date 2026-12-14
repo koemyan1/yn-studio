@@ -169,8 +169,10 @@ function PricesCard({ s, tiers, covers, onSave }: { s: any; tiers: any[]; covers
     enabled: !!s.enabled, shop_enabled: s.shop_enabled !== false, custom_enabled: s.custom_enabled !== false,
     base_price: String(s.base_price), plain_cover_price: String(s.plain_cover_price), picture_cover_price: String(s.picture_cover_price), upload_cover_price: String(s.upload_cover_price),
     max_copies: String(s.max_copies), note_en: s.note_en || '', note_km: s.note_km || '',
+    case_price: String(s.case_price ?? 1.5), disc_price: String(s.disc_price ?? 4), both_price: String(s.both_price ?? 5),
   });
-  const bad = !okMoney(d.base_price) || !okMoney(d.plain_cover_price) || !okMoney(d.picture_cover_price) || !okMoney(d.upload_cover_price) || !(Number(d.max_copies) >= 1 && Number(d.max_copies) <= 100);
+  const hasOpt = s.case_price !== undefined;
+  const bad = !okMoney(d.case_price) || !okMoney(d.disc_price) || !okMoney(d.both_price) || !okMoney(d.base_price) || !okMoney(d.plain_cover_price) || !okMoney(d.picture_cover_price) || !okMoney(d.upload_cover_price) || !(Number(d.max_copies) >= 1 && Number(d.max_copies) <= 100);
   const set = (k: string, v: any) => setD({ ...d, [k]: v });
 
   // example prices, computed with the same shared maths the server uses (what a customer would pay for ONE custom CD)
@@ -189,6 +191,17 @@ function PricesCard({ s, tiers, covers, onSave }: { s: any; tiers: any[]; covers
         <label className="saBtns"><input type="checkbox" checked={d.enabled} onChange={e => set('enabled', e.target.checked)} /> <b>CD service switched on</b> <span className="ssHint">customers see it on the Services page</span></label>
         <label className="saBtns"><input type="checkbox" checked={d.custom_enabled} onChange={e => set('custom_enabled', e.target.checked)} /> <b>"Make my own album"</b> <span className="ssHint">needs at least one song choice</span></label>
         <label className="saBtns"><input type="checkbox" checked={d.shop_enabled} onChange={e => set('shop_enabled', e.target.checked)} /> <b>Ready-made CDs</b> <span className="ssHint">needs at least one CD</span></label>
+      </section>
+
+      <section className="saCard">
+        <h3>Ready-made CDs: Case only / CD only / Both</h3>
+        <p className="ssHint">The customer opens a CD, reads the description and picks one of these three. The price is the same for every ready-made CD. Change it any time.</p>
+        {!hasOpt && <p className="saErr">Run supabase-cd-options.sql in Supabase &gt; SQL Editor first, then reload this page. Until then these prices cannot be saved.</p>}
+        <div className="cdaPrices">
+          <label>Case only ($)<input type="number" min={0} max={10000} step="0.01" inputMode="decimal" value={d.case_price} onChange={e => set('case_price', e.target.value)} /><small>just the case, shown without the disc</small></label>
+          <label>CD only ($)<input type="number" min={0} max={10000} step="0.01" inputMode="decimal" value={d.disc_price} onChange={e => set('disc_price', e.target.value)} /><small>just the disc, shown turning</small></label>
+          <label>Both ($)<input type="number" min={0} max={10000} step="0.01" inputMode="decimal" value={d.both_price} onChange={e => set('both_price', e.target.value)} /><small>case and disc together</small></label>
+        </div>
       </section>
 
       <section className="saCard">
@@ -228,6 +241,7 @@ function PricesCard({ s, tiers, covers, onSave }: { s: any; tiers: any[]; covers
           enabled: d.enabled, shop_enabled: d.shop_enabled, custom_enabled: d.custom_enabled,
           base_price: numberOr(d.base_price, 0), plain_cover_price: numberOr(d.plain_cover_price, 0), picture_cover_price: numberOr(d.picture_cover_price, 0), upload_cover_price: numberOr(d.upload_cover_price, 0),
           max_copies: Math.min(100, Math.max(1, Math.trunc(numberOr(d.max_copies, 20)))), note_en: d.note_en.trim(), note_km: d.note_km.trim(),
+          ...(hasOpt ? { case_price: numberOr(d.case_price, 0), disc_price: numberOr(d.disc_price, 0), both_price: numberOr(d.both_price, 0) } : {}),
         })}>Save</button>{bad && <span className="saErr" style={{ padding: '6px 10px' }}>Check the prices (0 to 10000) and the number of CDs (1 to 100).</span>}</div>
       </section>
     </>

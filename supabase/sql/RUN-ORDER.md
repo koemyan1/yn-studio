@@ -153,3 +153,5 @@ These scripts are included in the repository but are not part of the numbered se
 | # | File | Why here |
 |---|---|---|
 | - | `supabase-admin-delete-order.sql` | stated: run once, any time after the orders / coupons SQL. Adds `admin_delete_order(uuid)` used by the trash button on Admin > Orders |
+
+| - | `supabase-cd-options.sql` | stated: run after `supabase-cd-service.sql` and `supabase-unified-manga-cd-cart.sql`. Adds the Case only / CD only / Both prices and redefines `yn_place_order` (the file run last wins) |

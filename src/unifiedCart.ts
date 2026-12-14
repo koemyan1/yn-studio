@@ -11,6 +11,8 @@ export async function addUnifiedCatalogItem(input: {
   refId: string;
   price: number;
   snapshot: Record<string, any>;
+  /** e.g. { cd_option: 'case' }: the same item with different options becomes a separate cart line */
+  options?: Record<string, any>;
   source?: HTMLElement | null;
 }): Promise<void> {
   const { data: auth } = await supabase.auth.getUser();
@@ -18,7 +20,7 @@ export async function addUnifiedCatalogItem(input: {
   if (!userId) throw new Error('Please sign in first.');
   if (!input.refId) throw new Error('This item is not available. Please refresh and try again.');
 
-  const flyPhoto = input.source?.querySelector('.cdSleeve img, .mgCover, img') as HTMLImageElement | null;
+  const flyPhoto = (Array.from(input.source?.querySelectorAll('.cdSleeve img, .cdD2 img, .mgCover, img') || []) as HTMLImageElement[]).find(el => el.getBoundingClientRect().width > 0) || null;
   const fly = flyToCart(flyPhoto, input.source);
   try {
     const { data: carts, error: cartError } = await supabase
@@ -32,9 +34,12 @@ export async function addUnifiedCatalogItem(input: {
       cart = created.data;
     }
 
-    const { data: existing, error: findError } = await supabase.from('cart_items')
+    const opts = input.options || {};
+    let findQ = supabase.from('cart_items')
       .select('id,quantity').eq('cart_id', cart.id).eq('item_type', input.kind)
-      .eq('item_ref', input.refId).limit(1).maybeSingle();
+      .eq('item_ref', input.refId);
+    if (Object.keys(opts).length) findQ = findQ.contains('selected_options', opts);
+    const { data: existing, error: findError } = await findQ.limit(1).maybeSingle();
     if (findError) throw findError;
     if (existing) {
       const updated = await supabase.from('cart_items').update({
@@ -51,7 +56,7 @@ export async function addUnifiedCatalogItem(input: {
         item_ref: input.refId,
         item_snapshot: input.snapshot,
         quantity: 1,
-        selected_options: {},
+        selected_options: opts,
         price: input.price,
       });
       if (inserted.error) throw inserted.error;

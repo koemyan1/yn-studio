@@ -16,6 +16,7 @@ import { addUnifiedCatalogItem } from './unifiedCart';
 import type { Frame } from './albumArt';
 import './serviceShop.css';
 import './cd.css';
+import './cdOptions.css';
 
 /* ---------------------------------------------------------------------------------------------
    CD service (customer): /services/cd. Setup: docs/setup/CD-SERVICE-SETUP.md, SQL: supabase-cd-service.sql
@@ -52,7 +53,10 @@ function fromPrice(d: CdData) {
   return s.base_price + Math.min(...d.tiers.map(t => t.price)) + Math.min(...covers);
 }
 
-export type CdData = { settings: CdSettings; tiers: CdTier[]; covers: CdCover[]; products: CdProduct[] };
+/** Ready-made CD options: the admin sets the three prices in Admin -> CDs -> Prices (defaults 1.50 / 4.00 / 5.00). */
+export type CdOptPrices = { case_price: number; disc_price: number; both_price: number };
+export type CdOption = 'case' | 'disc' | 'both';
+export type CdData = { settings: CdSettings & CdOptPrices; tiers: CdTier[]; covers: CdCover[]; products: CdProduct[] };
 
 /** undefined = loading, null = the CD tables are not set up (or unreachable). */
 export function useCdData(): CdData | null | undefined {
@@ -74,6 +78,7 @@ export function useCdData(): CdData | null | undefined {
             enabled: st.enabled === true, shop_enabled: st.shop_enabled !== false, custom_enabled: st.custom_enabled !== false,
             base_price: num(st.base_price), plain_cover_price: num(st.plain_cover_price), picture_cover_price: num(st.picture_cover_price), upload_cover_price: num(st.upload_cover_price),
             max_copies: num(st.max_copies) || 20, note_en: st.note_en || '', note_km: st.note_km || '',
+            case_price: st.case_price != null ? num(st.case_price) : 1.5, disc_price: st.disc_price != null ? num(st.disc_price) : 4, both_price: st.both_price != null ? num(st.both_price) : 5,
           },
           tiers: ((t.data as any[]) || []).map(r => ({ ...r, price: num(r.price) })),
           covers: ((c.data as any[]) || []).map(r => ({ ...r, extra_price: num(r.extra_price) })),
@@ -783,13 +788,99 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
   );
 }
 
+
+/* ---------- a ready-made CD opens like a page first: description, then the 3 options, then "Add to cart" ---------- */
+function CdProductSheet({ p, settings, onClose }: { p: CdProduct; settings: CdData['settings']; onClose: () => void }) {
+  useLang();
+  const [opt, setOpt] = useState<CdOption>('both');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState('');
+  const hero = useRef<HTMLDivElement>(null);
+  const options: { id: CdOption; label: string; price: number }[] = [
+    { id: 'case', label: tr('Case only', 'ប្រអប់តែប៉ុណ្ណោះ'), price: settings.case_price },
+    { id: 'disc', label: tr('CD only', 'ឌីសតែប៉ុណ្ណោះ'), price: settings.disc_price },
+    { id: 'both', label: tr('Both', 'ទាំងពីរ'), price: settings.both_price },
+  ];
+  const cur = options.find(o => o.id === opt)!;
+  const title = loc(p.title_en, p.title_km);
+  const desc = loc(p.desc_en, p.desc_km).trim();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+
+  async function add() {
+    if (busy || done) return;
+    setBusy(true); setErr('');
+    try {
+      await addUnifiedCatalogItem({
+        kind: 'cd', refId: p.id, price: cur.price, options: { cd_option: opt }, source: hero.current,
+        snapshot: { name: `${title} (${cur.label})`, cd_option: opt, title_en: p.title_en, title_km: p.title_km, artist: p.artist, description_en: p.desc_en, description_km: p.desc_km, image: p.image_url || p.disc_image_url || '', image_url: p.image_url, disc_image_url: p.disc_image_url, songs: p.songs, tracklist: p.tracklist, cover_frame: p.cover_frame, disc_frame: p.disc_frame, currency: 'USD' },
+      });
+      setDone(true);
+      window.setTimeout(onClose, 650);
+    } catch (x: any) {
+      setErr(x?.message || tr('Could not add this CD. Please try again.', 'មិនអាចបន្ថែម CD នេះបានទេ។ សូមព្យាយាមម្តងទៀត។'));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="svcScrim" role="presentation" onClick={onClose}>
+      <div className="svcSheet ssSheet cdSheet cdProductSheet" role="dialog" aria-modal="true" aria-label={title}
+        style={{ ['--svc' as any]: INK, ['--svc-fg' as any]: '#fff' }} onClick={e => e.stopPropagation()}>
+        <button type="button" className="svcClose" onClick={onClose} aria-label={tr('Close', 'បិទ')}><X /></button>
+        <header className="svcSheetHead">
+          <span className="svcInk sm"><Disc /></span>
+          <h3>{title}</h3>
+        </header>
+
+        <div className="cdHero" ref={hero}>
+          <AlbumArt key={opt} spin size="lg" show={opt === 'case' ? 'case' : opt === 'disc' ? 'disc' : 'both'} image={p.image_url || undefined} frame={toFrame(p.cover_frame)} discImage={p.disc_image_url || undefined} discFrame={toFrame(p.disc_frame)} label={title} />
+          <div className="cdHeroText">
+            <b>{title}</b>
+            {p.artist && <span>{p.artist}</span>}
+            {p.songs > 0 && <span>{tr(`${p.songs} songs`, `${p.songs} បទ`)}</span>}
+          </div>
+        </div>
+
+        {desc && <p className="cdDesc">{desc}</p>}
+
+        {p.tracklist.trim() && (
+          <details className="cdTracks">
+            <summary><Music />{tr('Songs on this CD', 'បទចម្រៀងក្នុង CD នេះ')}</summary>
+            <ol>{p.tracklist.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 200).map((s, i) => <li key={i}>{s}</li>)}</ol>
+          </details>
+        )}
+
+        <div className="cdOpts" role="radiogroup" aria-label={tr('What do you want?', 'តើអ្នកចង់បានអ្វី?')}>
+          {options.map(o => (
+            <button type="button" key={o.id} role="radio" aria-checked={opt === o.id} className={'cdOpt' + (opt === o.id ? ' on' : '')} onClick={() => { setOpt(o.id); setErr(''); }}>
+              <b>{o.label}</b><span>{money(o.price)}</span>
+            </button>
+          ))}
+        </div>
+
+        {err && <p className="notice" role="alert">{err}</p>}
+        <div className="cdBuyRow">
+          <span className="cdBuyTotal">{money(cur.price)}</span>
+          <button type="button" className="svcPrimary" disabled={busy || done} onClick={add}>
+            {done ? <><Check /> {tr('Added', 'បានបន្ថែម')}</> : busy ? tr('Adding…', 'កំពុងបន្ថែម…') : tr('Add to cart', 'ដាក់ក្នុងកន្ត្រក')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
   useLang();
   const data = useCdData();
   const [sheet, setSheet] = useState<Mode | null>(null);
   const [orders, setOrders] = useState<CdOrder[]>([]);
   const [payOrder, setPayOrder] = useState<{ id: string; total: number } | null>(null);
-  const [addingProductId, setAddingProductId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<CdProduct | null>(null);
   const [cartError, setCartError] = useState('');
   const loadOrders = useCallback(() => { fetchCdOrders().then(setOrders).catch(() => {}); }, []);
   useEffect(() => { loadOrders(); }, [loadOrders]);
@@ -839,11 +930,11 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
             )}
             {showReady && data.products.map(p => (
               <li key={p.id}>
-                <button type="button" className="cdProduct" disabled={addingProductId === p.id} onClick={async e => { if (addingProductId) return; setAddingProductId(p.id); setCartError(''); try { await addUnifiedCatalogItem({ kind: 'cd', refId: p.id, price: Number(p.price), snapshot: { name: loc(p.title_en, p.title_km), title_en: p.title_en, title_km: p.title_km, artist: p.artist, description_en: p.desc_en, description_km: p.desc_km, image: p.image_url || p.disc_image_url || '', image_url: p.image_url, disc_image_url: p.disc_image_url, songs: p.songs, tracklist: p.tracklist, cover_frame: p.cover_frame, disc_frame: p.disc_frame, currency: 'USD' }, source: e.currentTarget }); } catch (x: any) { setCartError(x?.message || tr('Could not add this CD. Please try again.', 'មិនអាចបន្ថែមស៊ីឌីនេះបានទេ។')); } finally { setAddingProductId(null); } }}>
+                <button type="button" className="cdProduct" onClick={() => setDetail(p)} aria-haspopup="dialog">
                   <AlbumArt size="sm" spin image={p.image_url || undefined} frame={toFrame(p.cover_frame)} discImage={p.disc_image_url || undefined} discFrame={toFrame(p.disc_frame)} label={loc(p.title_en, p.title_km)} />
                   <b>{loc(p.title_en, p.title_km)}</b>
                   {p.artist && <small>{p.artist}</small>}
-                  <span className="cdPrice">{addingProductId === p.id ? tr('Adding…', 'កំពុងបន្ថែម…') : `${tr('Add to cart', 'បន្ថែមទៅកន្ត្រក')} · ${money(p.price)}`}</span>
+                  <span className="cdPrice">{tr('From', 'ចាប់ពី')} {money(Math.min(data.settings.case_price, data.settings.disc_price, data.settings.both_price))}</span>
                 </button>
               </li>
             ))}
@@ -859,6 +950,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
           </section>
         )}
       </main>
+      {detail && data && <CdProductSheet key={detail.id} p={detail} settings={data.settings} onClose={() => setDetail(null)} />}
       {sheet && data && api && PayModal && <CdBoundary onClose={() => setSheet(null)}><CdSheet data={data} mode={sheet} api={api} PayModal={PayModal} bakongOn={bakongOn} onClose={() => setSheet(null)} onChanged={loadOrders} /></CdBoundary>}
       {payOrder && PayModal && <CdPayOrder orderId={payOrder.id} total={payOrder.total} PayModal={PayModal} bakongOn={bakongOn} onClose={() => { setPayOrder(null); loadOrders(); }} onPaid={() => { setPayOrder(null); loadOrders(); }} />}
       <Nav />

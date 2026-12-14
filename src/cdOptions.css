@@ -1,0 +1,22 @@
+/* CD: Case only / CD only / Both */
+/* only the sleeve (centred) */
+html body .cdAlbum.onlyCase .cdAlbDisc{display:none !important}
+html body .cdAlbum.onlyCase .cdSleeve{left:16.5% !important}
+/* only the disc (centred, always turning) */
+html body .cdAlbum.onlyDisc .cdSleeve{display:none !important}
+html body .cdAlbum.onlyDisc .cdAlbDisc{left:18.5% !important;top:3% !important;transform:none !important}
+html body .cdAlbum.onlyDisc .cdD2{animation:cdTurn 4s linear infinite !important;animation-play-state:running !important}
+/* both: the disc turns too */
+html body .cdProductSheet .cdAlbum:not(.onlyCase) .cdD2{animation:cdTurn 5s linear infinite !important;animation-play-state:running !important}
+@media (prefers-reduced-motion:reduce){html body .cdProductSheet .cdAlbum .cdD2,html body .cdAlbum.onlyDisc .cdD2{animation:none !important}}
+
+.cdDesc{margin:12px 2px 4px;font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;color:var(--ink,#241b35)}
+.cdOpts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
+.cdOpt{display:grid;gap:2px;justify-items:center;text-align:center;padding:12px 6px;border-radius:14px;border:2px solid rgba(11,127,114,.25);background:#fff;color:var(--ink,#241b35);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:border-color .18s,background-color .18s,box-shadow .18s}
+.cdOpt b{font-size:14px;line-height:1.2}
+.cdOpt span{font-size:15px;font-weight:800;color:#0b7f72}
+.cdOpt.on{border-color:#0b7f72;background:#e6f6f3;box-shadow:0 0 0 3px rgba(11,127,114,.18)}
+.cdBuyRow{display:flex;align-items:center;gap:12px;margin-top:14px}
+.cdBuyRow .svcPrimary{flex:1}
+.cdBuyTotal{font-size:20px;font-weight:800;color:var(--ink,#241b35);min-width:64px}
+@media (max-width:380px){.cdOpts{gap:6px}.cdOpt{padding:10px 4px}.cdOpt b{font-size:13px}}
