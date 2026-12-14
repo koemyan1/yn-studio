@@ -591,3 +591,9 @@ html.yn-admin-dark-page,body.yn-admin-dark-page{background:#0b0810!important;col
 /* placeholder while a lazily loaded map/panel downloads (keeps the page from jumping) */
 .mapLazyHold{min-height:220px;border-radius:22px;background:linear-gradient(100deg,#f4eefb 30%,#fbf8ff 50%,#f4eefb 70%);background-size:200% 100%;animation:ynShimmerHold 1.2s linear infinite}
 @keyframes ynShimmerHold{to{background-position:-200% 0}}
+
+/* pull-down-to-refresh (customer side only) */
+html.ynPtrOn,html.ynPtrOn body{overscroll-behavior-y:contain}
+.ynPtr{position:fixed;top:env(safe-area-inset-top,0px);left:50%;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:#fff;box-shadow:0 6px 18px rgba(30,20,60,.22);z-index:10000;display:grid;place-items:center;opacity:0;transform:translateY(-60px);pointer-events:none;transition:opacity .15s}
+.ynPtr i{width:18px;height:18px;border-radius:50%;border:3px solid #d8dcf3;border-top-color:#2e46b4;display:block}
+.ynPtr.ready i{border-top-color:#2e46b4;border-right-color:#2e46b4}

@@ -12,7 +12,6 @@ export async function addUnifiedCatalogItem(input: {
   price: number;
   snapshot: Record<string, any>;
   source?: HTMLElement | null;
-  quantity?: number;
 }): Promise<void> {
   const { data: auth } = await supabase.auth.getUser();
   const userId = auth.user?.id;
@@ -28,22 +27,18 @@ export async function addUnifiedCatalogItem(input: {
     if (cartError) throw cartError;
     let cart = carts?.[0];
     if (!cart) {
-      const created = await supabase.from('carts').insert({ user_id: userId }).select('id,created_at').single();
+      const created = await supabase.from('carts').insert({ user_id: userId }).select('id').single();
       if (created.error) throw created.error;
       cart = created.data;
     }
 
-    let findQuery = supabase.from('cart_items')
+    const { data: existing, error: findError } = await supabase.from('cart_items')
       .select('id,quantity').eq('cart_id', cart.id).eq('item_type', input.kind)
-      .eq('item_ref', input.refId);
-    // The same ready-made CD can be purchased as case-only, disc-only, and both.
-    // Keep those choices as separate cart lines instead of merging unlike items.
-    if (input.kind === 'cd') findQuery = findQuery.eq('item_snapshot->>cd_option', String(input.snapshot.cd_option || 'both'));
-    const { data: existing, error: findError } = await findQuery.limit(1).maybeSingle();
+      .eq('item_ref', input.refId).limit(1).maybeSingle();
     if (findError) throw findError;
     if (existing) {
       const updated = await supabase.from('cart_items').update({
-        quantity: Math.min(999, Number(existing.quantity || 0) + Math.max(1, Math.floor(Number(input.quantity || 1)))),
+        quantity: Math.min(999, Number(existing.quantity || 0) + 1),
         price: input.price,
         item_snapshot: input.snapshot,
       }).eq('id', existing.id);
@@ -55,7 +50,7 @@ export async function addUnifiedCatalogItem(input: {
         item_type: input.kind,
         item_ref: input.refId,
         item_snapshot: input.snapshot,
-        quantity: Math.min(999, Math.max(1, Math.floor(Number(input.quantity || 1)))),
+        quantity: 1,
         selected_options: {},
         price: input.price,
       });
