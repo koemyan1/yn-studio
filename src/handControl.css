@@ -6,3 +6,9 @@
 .cmdHand{position:fixed;z-index:900;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:min(300px,60vw);max-height:60dvh;overflow:auto;padding:8px;border:1px solid #2c8a62;border-radius:14px;background:#07140f}
 .cmdHand,.cmdHand p,.cmdHand li{color:#cfeee0;font-size:13px}.cmdHand button{min-height:44px;padding:8px 14px;border:1px solid #2c8a62;border-radius:10px;background:#0f2d22;color:#e9f7f1;font-weight:600}
 .handArmed{outline:3px solid #34e89e!important;box-shadow:0 0 18px #34e89e!important}
+.handLit{outline:2px dashed #52d7ff!important;outline-offset:2px}
+.handFocus .admin>aside,.handFocus .adminTop{display:none!important}.handFocus .admin>main{margin:0!important;width:100%!important}
+.handParty{position:fixed;inset:35% 0 auto;z-index:2500;pointer-events:none;text-align:center;font-size:48px;color:#34e89e;text-shadow:0 0 20px #34e89e;animation:handParty 1.6s ease-out both}
+@keyframes handParty{from{transform:scale(.4)}to{transform:scale(1.6);opacity:0}}
+.cmdHand{padding:4px;width:max-content;max-width:min(240px,70vw)}.cmdHand,.cmdHand p,.cmdHand li{font-size:12px}
+.cmdHand>button{touch-action:none;user-select:none;cursor:grab;padding:4px 10px}

@@ -4,6 +4,7 @@ import{supabase}from'./supabase';
 import{stepUp}from'./core/api';
 import{Turnstile,turnstileEnabled}from'./turnstile';
 import'./adminLock.css';
+import{dragLock}from'./draggable';
 const KEY='yn-admin-locked',SEEN='yn-admin-seen',IDLE=10*60000,EVT='yn-admin-lock';
 export const lockAdmin=()=>{localStorage.setItem(KEY,'1');window.dispatchEvent(new Event(EVT))};
 const stale=()=>localStorage.getItem(KEY)==='1'||Date.now()-Number(localStorage.getItem(SEEN)||Date.now())>IDLE;
@@ -39,7 +40,7 @@ export default function AdminLock({children}:{children:React.ReactNode}){
   setBusy(false);
  }
  async function signOut(){await supabase.auth.signOut();localStorage.removeItem(KEY);localStorage.removeItem(SEEN);location.assign('/login')}
- if(!locked)return <>{children}<button className="alockButton" onClick={lockAdmin}>Lock admin</button></>;
+ if(!locked)return <>{children}<button ref={dragLock} data-grip className="alockButton" aria-label="Lock admin" title="Lock admin (drag to move)" onClick={lockAdmin}>🔒</button></>;
  return <div className={'alock'+(busy?' alockBusy':'')}>
   <div className="alockRing" aria-hidden="true"><i/><i/><i/><img src="/yn-logo.png" alt=""/></div>
   <h1>Admin locked</h1>

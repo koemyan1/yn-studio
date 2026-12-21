@@ -80,6 +80,7 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
   const stars=new THREE.Points(pts,keep(new THREE.PointsMaterial({color:'#9dffd0',size:.05,transparent:true,opacity:.7})));scene.add(stars);
   const orbs=new Map<string,any>();let first=true,open=lock.current?0:1,frame=0;
   const reduce=still(),clock=new THREE.Clock();let spin=0;
+  const turn=(e:Event)=>{spin+=(e as CustomEvent).detail*8};window.addEventListener('yn-hand-spin',turn);
   const draw=()=>{
    const dt=Math.min(clock.getDelta(),.05);if(!reduce)spin+=dt;
    open+=((lock.current?0:1)-open)*(reduce?1:Math.min(1,dt*4));
@@ -103,7 +104,7 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
   pick.current=(x,y)=>{const b=el.getBoundingClientRect();if(x<b.left||x>b.right||y<b.top||y>b.bottom)return'';const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((x-b.left)/b.width*2-1,-(y-b.top)/b.height*2+1),cam);const h=ray.intersectObjects([...orbs.values()],true)[0];return h?h.object.userData.key||h.object.parent!.userData.key:''};
   const tap=(e:MouseEvent)=>{const k=pick.current(e.clientX,e.clientY);if(k&&!lock.current)setSel(k)};
   el.addEventListener('click',tap);
-  return()=>{cancelAnimationFrame(frame);ro.disconnect();el.removeEventListener('click',tap);orbs.forEach(m=>m.material.dispose());made.forEach(x=>x.dispose());renderer.dispose();renderer.domElement.remove()};
+  return()=>{cancelAnimationFrame(frame);window.removeEventListener('yn-hand-spin',turn);ro.disconnect();el.removeEventListener('click',tap);orbs.forEach(m=>m.material.dispose());made.forEach(x=>x.dispose());renderer.dispose();renderer.domElement.remove()};
  },[]);
 
  const setLock=(v:boolean)=>{lock.current=v;sessionStorage.setItem('yn-cmd-locked',v?'1':'0');setLocked(v);setMsg('')};

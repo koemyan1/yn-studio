@@ -4,19 +4,11 @@ import{createPortal}from'react-dom';
 import{useLocation,useNavigate}from'react-router-dom';
 import{lockAdmin,useAdminOpen}from'./adminLock';
 import'./handControl.css';
+import{dragHand}from'./draggable';
+import{pose,createExtra}from'./handExtra';
 export const room:{current:Hand|null}={current:null};
 export type Hand={wake:()=>void;grab:(x:number,y:number)=>boolean;drag:(dx:number)=>void;drop:(dx:number)=>void;cancel:()=>void};
-type Pt={x:number;y:number;z:number};
 const BASE='/mediapipe';
-function pose(l:Pt[],ar:number,pinching:boolean){
- const d=(a:number,b:number)=>Math.hypot((l[a].x-l[b].x)*ar,l[a].y-l[b].y),s=d(0,9)||1,tips=[8,12,16,20];
- const up=(t:number)=>d(0,t)>d(0,t-2)*1.15,curled=tips.every(t=>d(0,t)<d(0,t-2));
- if(curled&&d(4,5)>s*.7&&Math.abs(l[4].y-l[5].y)>s*.6)return l[4].y<l[5].y?'yes':'no';
- if(curled&&d(0,8)<s*1.2)return'fist';
- if(d(4,8)/s<(pinching?.5:.3))return'pinch';
- const n=tips.map(up).join();
- return n==='true,true,true,true'?'open':n==='true,true,false,false'?'two':n==='true,true,true,false'?'three':'none';
-}
 function why(e:any){
  if(e?.name==='NotAllowedError'||e?.name==='SecurityError')return'Camera is blocked. Allow camera access for this site in your browser settings, then try again.';
  if(e?.name==='NotFoundError'||e?.name==='OverconstrainedError')return'No camera was found on this device.';
@@ -33,7 +25,7 @@ function HandControl(){
  const video=useRef<HTMLVideoElement>(null),dot=useRef<HTMLDivElement>(null),up=useRef(false);
  useEffect(()=>{
   if(!on)return;
-  let dead=false,frame=0,stream:MediaStream|null=null,model:any=null;
+  let dead=false,finish=()=>{},frame=0,stream:MediaStream|null=null,model:any=null;
   const stop=(text?:string)=>{dead=true;cancelAnimationFrame(frame);stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null;if(text!==undefined){setNote(text);setOn(false)}};
   const leave=()=>stop(''),hide=()=>{if(document.hidden)stop('Hand control turned off because you left the page.')};
   window.addEventListener('pagehide',leave);document.addEventListener('visibilitychange',hide);
@@ -42,7 +34,7 @@ function HandControl(){
    setNote('Loading hand tracking…');
    const{FilesetResolver,HandLandmarker}=await import('@mediapipe/tasks-vision');
    const files=await FilesetResolver.forVisionTasks(BASE+'/wasm');
-   const make=(delegate:'GPU'|'CPU')=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:BASE+'/hand_landmarker.task',delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.6,minTrackingConfidence:.6});
+   const make=(delegate:'GPU'|'CPU')=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:BASE+'/hand_landmarker.task',delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minTrackingConfidence:.6});
    model=await make('GPU').catch(()=>make('CPU'));
    if(dead){model.close();return}
    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
@@ -61,12 +53,15 @@ function HandControl(){
     if(armed===b&&performance.now()-armedAt<4000){disarm();setNote('');b.click()}else{disarm();armed=b;armedAt=performance.now();b.classList.add('handArmed');setNote('Pinch it again, or give a thumbs up, to press it.')}
    };
    const under=()=>document.elementFromPoint(x,y)?.closest<HTMLButtonElement>('button,a[href],[role=button]')||null;
+   const extra=createExtra({awake:()=>up.current,sleep:()=>{up.current=false;setAwake(false);drop()},note:setNote,go:to=>go.current(to),guide:()=>{const g=document.querySelector<HTMLDetailsElement>('.cmdHand details');if(g)g.open=!g.open}});
+   finish=extra.end;
    const tick=()=>{
     if(dead)return;frame=requestAnimationFrame(tick);
     if(v.currentTime===last||v.readyState<2)return;last=v.currentTime;
-    const now=performance.now(),l=model.detectForVideo(v,now).landmarks[0],el=dot.current!;
+    const now=performance.now(),hands=model.detectForVideo(v,now).landmarks,l=hands[0],el=dot.current!,ar=v.videoWidth/v.videoHeight;
     if(!l){el.style.opacity='0';if(drag)drop();raw=held='none';fist=0;button=null;return}
-    const p=pose(l,v.videoWidth/v.videoHeight,held==='pinch');
+    if(extra.two(hands,ar,now)){if(drag)drop();el.style.opacity='0';raw=held='none';fist=0;button=null;return}
+    const p=pose(l,ar,held==='pinch');
     if(p!==raw){raw=p;since=now}
     // Mirror the image, and stretch the middle of the frame so screen edges are easy to reach.
     const reach=(n:number,size:number)=>Math.max(0,Math.min(1,(n-.5)*1.5+.5))*size;
@@ -74,7 +69,8 @@ function HandControl(){
     // Freeze the cursor while a pinch is opening or closing, so release does not jump.
     if(!(held==='pinch'&&p!=='pinch')){const first=el.style.opacity!=='1';x=first?tx:x+(tx-x)*.35;y=first?ty:y+(ty-y)*.35}
     el.style.opacity='1';el.style.transform=`translate(${x}px,${y}px)`;el.dataset.pose=p;
-    // A fist locks only after 1.5 unbroken seconds.
+    if(up.current&&!drag&&extra.motion(p,x,y,Math.hypot((l[9].x-l[0].x)*ar,l[9].y-l[0].y),now))fist=0;
+    // A still fist locks only after 1.5 unbroken seconds.
     if(p==='fist'&&up.current){fist||=now;if(now-fist>=1500&&!fired){fired=true;drop();lockAdmin()}}else{fist=0;if(p!=='fist')fired=false}
     el.style.setProperty('--fist',fist?String(Math.min(1,(now-fist)/1500)):'0');
     if(drag){drag.dx=x-drag.x;room.current?.drag(drag.dx)}
@@ -86,10 +82,11 @@ function HandControl(){
      if(Math.abs(moved)>innerWidth*.35&&now>cool){cool=now+1500;trail=[];disarm();go.current(moved<0?-1:1)}
     }else trail=[];
     // Ignore quick accidental movements: a new pose must hold steady (open palm longest).
-    if(p===held||now-since<(p==='open'?600:p==='yes'||p==='no'?800:p==='three'?700:180))return;
+    if(p===held||now-since<(p==='open'?600:p==='pinch'||p==='two'||p==='fist'||p==='none'?180:p==='yes'||p==='no'?800:900))return;
     const was=held;held=p;
     if(p==='open'&&!up.current){up.current=true;setAwake(true);setNote('');room.current?.wake()}
     if(!up.current)return;
+    extra.shape(p);
     if(p==='three')go.current('/admin/command');
     if(p==='yes'){const b=document.querySelector<HTMLElement>('.cmdCard [data-wait]')||armed;if(b&&performance.now()-(Number(b.dataset.wait)||0)>800){disarm();b.click()}}
     if(p==='no'){disarm();setNote('');document.querySelector<HTMLElement>('.cmdCard [data-no], .cmdCard header button')?.click()}
@@ -107,13 +104,13 @@ function HandControl(){
    };
    tick();
   })().catch(e=>{if(!dead)stop(why(e))});
-  return()=>{stop();model?.close();up.current=false;setAwake(false);room.current?.cancel();document.querySelector('.handArmed')?.classList.remove('handArmed');window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hide)};
+  return()=>{stop();finish();model?.close();up.current=false;setAwake(false);room.current?.cancel();document.querySelector('.handArmed')?.classList.remove('handArmed');window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hide)};
  },[on]);
- return <div className="cmdHand">
-  <button aria-pressed={on} onClick={()=>{setNote('');setOn(!on)}}>{on?'Turn hand control off':'Turn hand control on'}</button>
+ return <div className="cmdHand" ref={dragHand}>
+  <button data-grip aria-pressed={on} aria-label={on?'Turn hand control off':'Turn hand control on'} title="Hand control (drag to move)" onClick={()=>{setNote('');setOn(!on)}}>{on?'✋ On':'✋ Off'}</button>
   {note&&<p role="status">{note}</p>}
   {on&&<><p><b>{awake?'Awake':'Show an open palm to start'}</b>. Video stays on this device and is never saved.</p>
-   <details><summary>Gestures</summary><ul>{['Open palm: wake','Pinch and let go: press (buttons need two)','Two fingers up or down: scroll','Swipe open palm: back or forward','Three fingers: Command Room','Thumbs up: confirm','Thumbs down: cancel or close','Command Room: pinch an order, drag right','Fist 1.5 seconds: lock admin'].map(t=><li key={t}>{t}</li>)}</ul></details>
+   <details><summary>Gestures</summary><ul>{['Open palm: wake','Pinch and let go: press (buttons need two)','Two fingers up or down: scroll','Swipe open palm: back or forward','Three fingers: Command Room','Thumbs up: confirm','Thumbs down: cancel or close','Command Room: pinch an order, drag right','Still fist 1.5 seconds: lock admin','Point: highlight; circle right: reload; circle left: reset filters; flick: top or bottom','Four fingers: Orders','Pinky: Notifications','Call-me: Support','L: Products','Sideways finger gun: Live visitors','Index, middle, pinky: Wallet','Rock: dark mode','OK: mark as read','Flat sideways hand: pause','Fist left or right: previous or next order; up or down: menu','Wave: this guide','Palm pushed forward: freeze','Both palms: Dashboard','Both fists: lock now','Two pinches: zoom or spin','Both L: focus view','Crossed wrists: camera off','Both thumbs up: celebrate','Both thumbs down or clap: close card'].map(t=><li key={t}>{t}</li>)}</ul></details>
    {createPortal(<div className="cmdCursor" ref={dot} aria-hidden="true"/>,document.body)}</>}
   <video ref={video} muted playsInline aria-hidden="true"/>
  </div>

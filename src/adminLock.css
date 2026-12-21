@@ -14,3 +14,4 @@
 .alockButton{position:fixed;z-index:900;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));min-height:44px;padding:8px 16px;border-radius:22px;border:1px solid #34e89e;background:#0f2d22;color:#e9f7f1;font-weight:600}
 @media(prefers-reduced-motion:reduce){.alockRing i{animation:none!important}}
 @keyframes alockSpin{to{transform:rotate(1turn)}}
+.alockButton{width:44px;padding:0;font-size:18px;touch-action:none;user-select:none;cursor:grab}
