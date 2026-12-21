@@ -1,0 +1,127 @@
+/* Admin "holographic command room". Admin only: every rule needs html.yn-admin-page (set by AdminShell).
+   Remove its import in main.tsx to roll back. Screen only, so printed labels are unchanged. */
+@media screen{
+html.yn-admin-page:root,html.yn-admin-page:root .admin.admin{
+ --void:#05090a;--steel:#0a1113;--glass:rgba(17,31,31,.74);--solid:#0e191a;--edge:rgba(52,232,158,.22);
+ --em:#34e89e;--text:#e9f7f1;--dim:#9cb8ad;--glow:0 0 18px rgba(52,232,158,.22);
+ --paper:var(--void);--sheet:var(--solid);--ink:var(--text);--muted:var(--dim);--line:var(--edge);--soft:#12241f;
+ --blue:var(--em);--blue-deep:#8ff5c6;--blue-tint:#0f2d22;--sale:#ff7a70;--ok:var(--em);
+ --a-bg:var(--void);--a-card:var(--solid);--a-card2:#122122;--a-line:var(--edge);--a-line2:rgba(52,232,158,.4);
+ --a-text:var(--text);--a-mute:var(--dim);--a-soft:#12241f;--a-accent:var(--em);--a-accent2:var(--em);
+ --a-btn:#0d7a50;--a-btn-h:#0f8c5c;--a-on:#fff;--a-ring:rgba(52,232,158,.4);
+ --a-tint:#0f2d22;--a-tint-line:#1f6a4a;--a-tint-ink:#a5f8d0;--a-ok-bg:#0f2d22;--a-ok:var(--em);
+ --a-warn-bg:#332a10;--a-warn:#f1c75b;--a-bad-bg:#361617;--a-bad:#ff8f86;--a-neutral-bg:#182a2a;--a-neutral:#bcd3ca;
+ --purple:var(--em);--purple2:var(--em);--card:var(--solid);--panel:var(--solid);--admin-bg:var(--void);--admin-card:var(--solid);
+ --admin-card2:#122122;--admin-line:var(--edge);--admin-soft:#12241f;--admin-text:var(--text);--admin-muted:var(--dim);
+ --svc:var(--em);--svc-line:var(--edge);--sw:var(--em);--sw-line:var(--edge);color-scheme:dark;color:var(--text)}
+/* the "Light" toggle lifts the room lighting */
+html.yn-admin-page:root:not(.yn-admin-dark-page),html.yn-admin-page:root .admin.admin:not(.admin-dark){--void:#111b1e;--steel:#17252a;--solid:#1b2b2f;--glass:rgba(31,49,53,.82)}
+html.yn-admin-page:root,html.yn-admin-page:root body{background:var(--void);overflow-x:clip}
+html.yn-admin-page:root .admin.admin:not(.csOverlay){min-height:100dvh;background:
+ linear-gradient(rgba(52,232,158,.045) 1px,transparent 1px) 0 0/100% 32px,
+ linear-gradient(90deg,rgba(52,232,158,.045) 1px,transparent 1px) 0 0/32px 100%,
+ radial-gradient(ellipse at 60% -10%,#0d3326,transparent 60%),var(--void)!important}
+html.yn-admin-page:root .admin.admin main{background:transparent!important}
+html.yn-admin-page:root .admin.admin .welcome .button{background:var(--a-btn)!important;color:#fff!important}
+html.yn-admin-page .admin main,html.yn-admin-page .adminContent,html.yn-admin-page .adminContent *{min-width:0}
+html.yn-admin-page .adminContent{overflow-wrap:break-word}
+html.yn-admin-page .adminContent :is(img,video,canvas,svg){max-width:100%}
+/* glass */
+html.yn-admin-page:root .admin :is(aside,.adminTop,.panel,.stats>*,.quickGrid>a,.welcome,.table,.adminOrderCard,.adminCouponCard,.orderAdminHead){
+ background:var(--glass);border:1px solid var(--edge);border-radius:6px 16px;box-shadow:inset 0 1px rgba(180,255,220,.1),0 8px 28px rgba(0,0,0,.35)}
+html.yn-admin-page:root .admin :is(aside,.adminTop){-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+html.yn-admin-page:root .admin aside{border-radius:0 16px 16px 0}
+html.yn-admin-page .admin :is(h1,h2,h3,b,strong){color:var(--text);text-shadow:none}
+html.yn-admin-page .admin h1{text-shadow:var(--glow)}
+html.yn-admin-page .admin .stats b{font-variant-numeric:tabular-nums;color:var(--em);text-shadow:var(--glow)}
+html.yn-admin-page:root .admin .adminNav a.active{background:linear-gradient(90deg,rgba(52,232,158,.24),transparent);color:#fff;box-shadow:inset 3px 0 var(--em)}
+/* controls */
+html.yn-admin-page:root .admin :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){background:#071011;color:var(--text);border:1px solid var(--edge);min-height:44px;font-size:16px;max-width:100%}
+html.yn-admin-page .admin :is(input,textarea)::placeholder{color:#789287}
+html.yn-admin-page .admin :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--em)}
+html.yn-admin-page .admin :is(button,.button,.adminNav a,.receiptLink,.editProductButton){min-height:44px;touch-action:manipulation}
+html.yn-admin-page .admin button.icon{min-width:44px}
+html.yn-admin-page:root .admin :is(button:not(.secondary,.icon,.danger,[class*=swatch],.adminScrim,.adminLiveToast),a.button:not(.secondary)){background-color:var(--a-btn);color:#fff;border:1px solid var(--em);box-shadow:var(--glow)}
+html.yn-admin-page:root .admin :is(button.secondary,a.secondary,button.icon,.editProductButton){background-color:rgba(52,232,158,.07);color:var(--text);border:1px solid var(--edge)}
+html.yn-admin-page:root .admin .danger{background-color:var(--a-bad-bg);color:var(--a-bad);border:1px solid #8d3b39}
+html.yn-admin-page .admin :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--em);outline-offset:2px}
+html.yn-admin-page .admin button:disabled{opacity:.45;box-shadow:none}
+/* popups, including ones portalled outside .admin */
+html.yn-admin-page:root :is(.payModalCard,.mgUploadModal,.pmxSheet,.adminLiveToast,[role=dialog]:not([class*=Overlay],[class*=Back],[class*=Scene])){background-color:var(--solid);color:var(--text);border:1px solid var(--a-line2);box-shadow:0 0 40px rgba(52,232,158,.18);max-width:100%;max-height:92dvh;overflow:auto}
+@media (max-width:700px){html.yn-admin-page .admin :is(.two,.editor,.adminCouponGrid){grid-template-columns:minmax(0,1fr)}
+ html.yn-admin-page .admin :is(.tr,.row,.actions,.toolbar,.orderActions,.adminOrderBottom){flex-wrap:wrap}
+ html.yn-admin-page .admin table{display:block;overflow-x:auto}}
+@media (prefers-reduced-motion:no-preference){
+ html.yn-admin-page .admin .adminTop{background-image:linear-gradient(90deg,transparent,var(--em),transparent);background-size:35% 1px;background-repeat:no-repeat;animation:holoSweep 9s linear infinite}
+ html.yn-admin-page:root :is(.payModalCard,.mgUploadModal,.pmxSheet){animation:holoIn .22s ease-out}
+ html.yn-admin-page .admin :is(button,.quickGrid>a){transition:box-shadow .2s,border-color .2s}
+ html.yn-admin-page .admin .quickGrid>a:hover{border-color:var(--em);box-shadow:var(--glow)}}
+@keyframes holoSweep{from{background-position:-60% 100%}to{background-position:160% 100%}}
+@keyframes holoIn{from{opacity:0;transform:scale(.97)}}
+}
+/* older white surfaces on admin pages */
+@media screen{html.yn-admin-page:root .asCard,
+html.yn-admin-page:root .admin .welcome .button,
+html.yn-admin-page:root .bcChips button.on,
+html.yn-admin-page:root .bcaTabs button,
+html.yn-admin-page:root .bcaField,
+html.yn-admin-page:root .bcaPresets button,
+html.yn-admin-page:root .bcaViewerList img,
+html.yn-admin-page:root .bcaBtnLink,
+html.yn-admin-page:root .bcaPics img,
+html.yn-admin-page:root .cdFrameBar button:not(.ssLinkBtn),
+html.yn-admin-page:root .cdaDesigner .cdaParts button,
+html.yn-admin-page:root .ynCat,
+html.yn-admin-page:root .ynElRow,
+html.yn-admin-page:root .mgSeries,
+html.yn-admin-page:root .mgVol,
+html.yn-admin-page:root .ssChip,
+html.yn-admin-page:root .ssStep button,
+html.yn-admin-page:root .ssLinkBtn,
+html.yn-admin-page:root .saTabs button,
+html.yn-admin-page:root .saCard,
+html.yn-admin-page:root .saBtns button,
+html.yn-admin-page:root .saList li button.saOrderBtn,
+html.yn-admin-page:root .secondary,
+html.yn-admin-page:root .icon,
+html.yn-admin-page:root .search,
+html.yn-admin-page:root .product,
+html.yn-admin-page:root .gallery,
+html.yn-admin-page:root .detailCard,
+html.yn-admin-page:root .chips button,
+html.yn-admin-page:root .admin aside,
+html.yn-admin-page:root .stickyActions,
+html.yn-admin-page:root .payModalCard,
+html.yn-admin-page:root .cartItem,
+html.yn-admin-page:root .cartRemove,
+html.yn-admin-page:root .customerAdminCard,
+html.yn-admin-page:root .categoryRail button,
+html.yn-admin-page:root .profilePanel,
+html.yn-admin-page:root .notificationCard,
+html.yn-admin-page:root .profileStats a,
+html.yn-admin-page:root .profileQuickGrid a,
+html.yn-admin-page:root .notificationButton:hover,
+html.yn-admin-page:root .googleBtn,
+html.yn-admin-page:root .supportThread,
+html.yn-admin-page:root .adminChatThread,
+html.yn-admin-page:root .chatPanel,
+html.yn-admin-page:root .adminChatPanel,
+html.yn-admin-page:root .chatBubble.theirs,
+html.yn-admin-page:root .chatComposer,
+html.yn-admin-page:root .rewardTabs button,
+html.yn-admin-page:root .couponCard,
+html.yn-admin-page:root .rewardStandalone,
+html.yn-admin-page:root .galleryViewport,
+html.yn-admin-page:root .galleryViewport>img,
+html.yn-admin-page:root .pwaInstall,
+html.yn-admin-page:root .orderLookupInput,
+html.yn-admin-page:root .scannerCard,
+html.yn-admin-page:root .scanFrame:after,
+html.yn-admin-page:root .admin,
+html.yn-admin-page:root .admin main,
+html.yn-admin-page:root .ynSeg,
+html.yn-admin-page:root .ynFrameWrap iframe,
+html.yn-admin-page:root .ynControls,
+html.yn-admin-page:root .ynSave,
+html.yn-admin-page:root .catSwitch i,
+html.yn-admin-page:root .ynPtr{background:var(--solid);color:var(--text)}}

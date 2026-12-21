@@ -262,7 +262,7 @@ function OptionRow({ o, j, n, onSave, onMove, onDelete }: any) {
 
 const STATUSES = ['awaiting_payment', 'paid', 'in_progress', 'ready', 'delivering', 'done', 'cancelled'];
 const NEXT: Record<string, string[]> = { paid: ['in_progress'], in_progress: ['ready', 'paid'], ready: ['done', 'in_progress'], done: ['ready'] };
-const nextFor = (o: any): string[] => {
+export const nextFor = (o: any): string[] => {
   if (o.service_key !== 'cd' || o.fulfilment !== 'delivery') return NEXT[o.status] || [];
   if (o.status === 'ready') return ['delivering', 'in_progress'];
   if (o.status === 'delivering') return ['done', 'ready'];

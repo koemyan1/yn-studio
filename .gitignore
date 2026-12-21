@@ -20,3 +20,4 @@ supabase/.env
 .vercel
 .render
 npm-debug.log*
+public/mediapipe/
