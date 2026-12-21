@@ -4,7 +4,7 @@ import*as THREE from'three';
 import{supabase}from'./supabase';
 import{nextFor}from'./AdminServiceShop';
 import{stepUp}from'./core/api';
-import HandControl,{type Hand}from'./handControl';
+import{room,type Hand}from'./handControl';
 import{lockAdmin}from'./adminLock';
 import'./commandRoom.css';
 
@@ -74,6 +74,10 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
   const ball=(r:number,d:number,o:any)=>{const m=new THREE.Mesh(keep(new THREE.IcosahedronGeometry(r,d)),keep(new THREE.MeshBasicMaterial({transparent:true,...o})));scene.add(m);return m};
   const core=ball(1.5,4,{color:'#0a3d2a'}),wire=ball(1.53,3,{color:'#34e89e',wireframe:true,opacity:.45}),halo=ball(1.85,4,{color:'#34e89e',opacity:.09,side:THREE.BackSide,blending:THREE.AdditiveBlending});
   const dot=keep(new THREE.SphereGeometry(.14,12,12)),hit=keep(new THREE.SphereGeometry(.38,8,8)),hidden=keep(new THREE.MeshBasicMaterial({visible:false}));
+  const glow=(o:any)=>keep(new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,...o}));
+  const rings=[0,1,2].map(i=>{const m=new THREE.Mesh(keep(new THREE.TorusGeometry(1,.004,6,128)),glow({color:['#34e89e','#52d7ff','#c79bff'][i],opacity:.55}));m.rotation.x=Math.PI/2-Math.atan((i-1)*.22);scene.add(m);return m});
+  const pts=keep(new THREE.BufferGeometry());pts.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:1800},()=>(Math.random()-.5)*40),3));
+  const stars=new THREE.Points(pts,keep(new THREE.PointsMaterial({color:'#9dffd0',size:.05,transparent:true,opacity:.7})));scene.add(stars);
   const orbs=new Map<string,any>();let first=true,open=lock.current?0:1,frame=0;
   const reduce=still(),clock=new THREE.Clock();let spin=0;
   const draw=()=>{
@@ -90,6 +94,7 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
    });
    if(now.length)first=false;
    orbs.forEach((m,k)=>{if(!seen.has(k)){scene.remove(m);m.material.dispose();orbs.delete(k)}});
+   rings.forEach((m,i)=>{const r=Math.max(.001,(2.5+i*.65)*open);m.scale.set(r,r*Math.hypot(1,(i-1)*.22),r)});stars.rotation.y=spin*.02;
    wire.rotation.y=spin*.15;core.rotation.y=spin*.1;pulse.current=Math.max(0,pulse.current-dt);halo.scale.setScalar(1+(1-open)*.25+pulse.current*.3);
    renderer.render(scene,cam);frame=requestAnimationFrame(draw);
   };
@@ -120,7 +125,6 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
  const next=o?choices.filter(s=>s!==o.status):[];
  const hand:Hand={
   wake:()=>{pulse.current=1;load()},
-  lock:lockAdmin,
   grab:(x,y)=>{
    const card=document.elementFromPoint(x,y)?.closest('.cmdCard');if(card)return!pending&&!choosing;
    const key=pick.current(x,y);if(key)setSel(key);return!!key},
@@ -128,18 +132,21 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
   drop:d=>{setDx(0);if(d>Math.min(140,innerWidth*.2))setChoosing(true)},
   cancel:()=>setDx(0)};
 
+ room.current=hand;
+ useEffect(()=>()=>{room.current=null},[]);
+
  return <div className={'cmd'+(locked?' cmdLocked':'')}>
   <div className="cmdStage" ref={host} aria-label="Store planet with orbiting orders"/>
   {locked?<div className="cmdUnlock"><h2>Room locked</h2><button disabled={busy} onClick={passkey}>Unlock with Face ID</button></div>
   :<><button className="cmdLock" onClick={lockAdmin}>Lock room</button>
    <ul className="cmdKey">{list.map(x=><li key={x.key}><button onClick={()=>setSel(x.key)}><i style={{background:colour(x.status)}}/><b>{x.type} {x.no}</b><span>{nice(x.status)}</span></button></li>)}{!list.length&&<li>No orders to show yet.</li>}</ul></>}
-  <HandControl hand={hand} locked={locked}/>
+  <div className="cmdHud">{([['Waiting',/new|pending|paid/],['Working',/progress|prepar|process|china|cambodia/],['Moving',/ready|deliver|driver|ship/]] as const).map(([n,re])=><p key={n}><b>{list.filter(x=>re.test(x.status)&&!/await|unpaid|delivered/.test(x.status)).length}</b>{n}</p>)}</div>
   <p className="cmdMsg" role="status">{msg}</p>
   {o&&!locked&&createPortal(<div className={'cmdCard'+(choosing?' cmdChoosing':'')} style={dx?{transform:`translateX(${dx}px) rotate(${Math.min(dx/40,5)}deg)`}:undefined} role="dialog" aria-label={o.type+' '+o.no}>
    <header><h2>{o.type} {o.no}</h2><button aria-label="Close" onClick={()=>setSel('')}>✕</button></header>
    <p><b>{o.customer}</b></p><ul>{o.items.map((t,i)=><li key={i}>{t}</li>)}</ul><p>Total: <b>{o.total}</b></p><p>Status: <b style={{color:colour(o.status)}}>{nice(o.status)}</b></p>
    {pending&&next.includes(pending)?<><p>Change {o.no} from <b>{nice(o.status)}</b> to <b>{label(pending)}</b>?</p>
-    <div><button data-wait={asked.current} key="yes" disabled={busy} onClick={()=>{const s=pending;setPending('');setChoosing(false);change(s)}}>Confirm and save</button><button key="no" onClick={()=>setPending('')}>Back</button></div></>
+    <div><button data-wait={asked.current} key="yes" disabled={busy} onClick={()=>{const s=pending;setPending('');setChoosing(false);change(s)}}>Confirm and save</button><button data-no key="no" onClick={()=>setPending('')}>Back</button></div></>
    :<>{choosing&&next.length>0&&<p><b>Choose the next status</b></p>}
     <div>{next.map(s=><button key={s} disabled={busy} onClick={e=>{asked.current=performance.now();if(choosing||!e.nativeEvent.isTrusted)setPending(s);else change(s)}}>{label(s)}</button>)}{choosing&&<button onClick={()=>setChoosing(false)}>Cancel</button>}</div></>}
    {o.kind==='manga_orders'&&<p>Older manga orders are view only, as on the Manga page.</p>}{msg&&<p role="status">{msg}</p>}

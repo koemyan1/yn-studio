@@ -7,6 +7,8 @@ import'./adminLock.css';
 const KEY='yn-admin-locked',SEEN='yn-admin-seen',IDLE=10*60000,EVT='yn-admin-lock';
 export const lockAdmin=()=>{localStorage.setItem(KEY,'1');window.dispatchEvent(new Event(EVT))};
 const stale=()=>localStorage.getItem(KEY)==='1'||Date.now()-Number(localStorage.getItem(SEEN)||Date.now())>IDLE;
+let count=0;const subs=new Set<()=>void>();
+export function useAdminOpen(){const[v,set]=useState(count>0);useEffect(()=>{const f=()=>set(count>0);subs.add(f);f();return()=>{subs.delete(f)}},[]);return v}
 export default function AdminLock({children}:{children:React.ReactNode}){
  const[locked,setLocked]=useState(stale),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[pw,setPw]=useState(''),[captcha,setCaptcha]=useState(''),[tries,setTries]=useState(0);
  useEffect(()=>{
@@ -22,6 +24,7 @@ export default function AdminLock({children}:{children:React.ReactNode}){
   const t=window.setInterval(()=>{if(stale())lockAdmin()},15000);
   return()=>{window.clearInterval(t);events.forEach(e=>window.removeEventListener(e,touch))}
  },[locked]);
+ useEffect(()=>{if(locked)return;count++;subs.forEach(f=>f());return()=>{count--;subs.forEach(f=>f())}},[locked]);
  const open=()=>{localStorage.removeItem(KEY);localStorage.setItem(SEEN,String(Date.now()));setPw('');setMsg('');setLocked(false)};
  async function passkey(){
   setBusy(true);setMsg('');
