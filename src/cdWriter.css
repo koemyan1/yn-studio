@@ -10,13 +10,17 @@
 .cdwTray{position:relative;margin:0 auto;width:calc(var(--d) + 26px);height:calc(var(--d) * .66 + 24px);border-radius:0 0 10px 10px;background:linear-gradient(#1c1e22,#3a3e44);border-bottom:9px solid #15161a;box-shadow:0 8px 14px -8px rgba(0,0,0,.6);animation:cdwTray var(--t) both}
 .cdwFlat{position:absolute;left:13px;top:calc(var(--d) * -.17 + 12px);width:var(--d);height:var(--d);transform:scaleY(.66)}
 .cdwBlank,.cdwDone{position:absolute;inset:0}
-.cdwBlank{border-radius:50%;background:radial-gradient(circle,transparent 0 9%,#d9dde2 9.5% 17%,#222 17.5% 19%,#f4f5f7 19.5%);animation:cdwBlank var(--t) both}
+.cdwBlank i{position:absolute;inset:41.5%;border-radius:50%;background:#2b2e33}
+.cdwDisc{display:block;position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.cdwDisc .cdD2{display:block;position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#dfe4ea}
+.cdwDisc .cdD2 img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;transform-origin:50% 50%}
+.cdwDisc .cdD2Label{position:absolute;inset:29%;border-radius:50%;overflow:hidden}
+.cdwDisc .cdD2Hole{position:absolute;inset:41.5%;border-radius:50%;background:#2b2e33;box-shadow:0 0 0 5px rgba(255,255,255,.7)}
+.cdwDisc .cdD2Shine{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.4),transparent 36%,transparent 64%,rgba(255,255,255,.22))}
+.cdwBlank{border-radius:50%;background:#fff;box-shadow:0 0 0 1px #c5cad1;animation:cdwBlank var(--t) both}
 .cdwDone{animation:cdwDone var(--t) both}
-html body .cdwDone .cdAlbum{position:absolute;width:calc(var(--d) / .63);left:50%;top:0;transform:translateX(-50%)}
 .cdw figcaption{display:grid;gap:2px;margin-top:6px}
 .cdw figcaption span{font-size:.82rem;opacity:.7}
-.cdw.case .cdwBlank{border-radius:6px;background:#f4f5f7}
-.cdw.case .cdwBlank i{display:none}
 @keyframes cdwTray{0%{transform:translateY(-110%);animation-timing-function:ease-out}12%,22%{transform:none;animation-timing-function:ease-in}33%,56%{transform:translateY(-110%);animation-timing-function:ease-out}70%,94%{transform:none;opacity:1}100%{transform:none;opacity:0}}
 @keyframes cdwBlank{0%,44%{opacity:1}45%,100%{opacity:0}}
 @keyframes cdwDone{0%,44%{opacity:0}45%,100%{opacity:1}}

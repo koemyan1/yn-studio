@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { tr } from './lang';
-import { AlbumArt } from './albumArt';
+import { DiscArt } from './albumArt';
 import type { Frame } from './albumArt';
 import './cdWriter.css';
 
@@ -37,7 +37,7 @@ export function CdWriter({ discs }: { discs: WriterDisc[] }) {
           <div className="cdwTray" onAnimationEnd={e => { if (e.target === e.currentTarget) setN(v => v + 1); }}>
             <div className="cdwFlat">
               <span className="cdwBlank"><i /></span>
-              <span className="cdwDone"><AlbumArt show={d.show === 'case' ? 'case' : 'disc'} image={d.image} discPrint={d.discPrint} frame={d.frame} discImage={d.discImage} discFrame={d.discFrame} /></span>
+              <span className="cdwDone"><DiscArt image={d.image} discPrint={d.discPrint} frame={d.frame} discImage={d.discImage} discFrame={d.discFrame} /></span>
             </div>
           </div>
         </div>

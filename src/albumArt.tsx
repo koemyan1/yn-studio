@@ -150,3 +150,17 @@ export function FrameEditor({ src, aspect, frame, onChange, shape = 'disc', titl
     </div>
   );
 }
+
+/** Only the round disc (no sleeve, no card): same picture rules as the disc in the CD options. */
+export function DiscArt({ image, discPrint, frame, discImage, discFrame }: { image?: string; discPrint?: boolean; frame?: Frame; discImage?: string; discFrame?: Frame }) {
+  const pic = discImage || (image && discPrint ? image : undefined);
+  return (
+    <span className="cdwDisc">
+      <span className={'cdD2' + (pic ? ' pic' : '')}>
+        {pic && <FramedImg src={pic} frame={discImage ? discFrame : frame} />}
+        {!pic && image && <span className="cdD2Label"><img src={image} alt="" /></span>}
+      </span>
+      <i className="cdD2Hole" /><b className="cdD2Shine" />
+    </span>
+  );
+}
