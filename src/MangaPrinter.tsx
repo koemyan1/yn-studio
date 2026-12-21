@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { tr } from './lang';
-import { CdWriter } from './CdWriter';
+import { CdWriter, cdShow } from './CdWriter';
+import type { Frame } from './albumArt';
 import './mangaPrinter.css';
 
 type Book = { key: string; label: string; cover?: string };
@@ -36,18 +37,19 @@ const stepOf = (s: string) => {
   if (n === 'processing') return 1;
   return 0;
 };
-const madeItems = (o: any, type: 'manga' | 'cd') => (o.order_items || []).filter((x: any) => x.item_type === type && !/case only/i.test(x.product_name + JSON.stringify(x.selected_options || {})));
+const madeItems = (o: any, type: 'manga' | 'cd') => (o.order_items || []).filter((x: any) => x.item_type === type);
 
 /** The printer / CD writer for one order (null once it has left, so the delivery animation takes over). */
 export function makingScene(o: any) {
   const at = stepOf(o.status);
   if (at < 0 || at > 2) return null;
-  const list = (type: 'manga' | 'cd') => madeItems(o, type).flatMap((x: any) => Array.from({ length: Number(x.quantity) || 1 }, (_, k) => ({ key: x.id + k, label: x.product_name as string, image: x.product_image as string | undefined })));
+  const list = (type: 'manga' | 'cd') => madeItems(o, type).flatMap((x: any) => Array.from({ length: Number(x.quantity) || 1 }, (_, k) => ({ key: x.id + k, label: x.product_name as string, image: x.product_image as string | undefined, details: x.item_details || {}, option: x.selected_options?.cd_option || x.item_details?.cd_option })));
   const books = list('manga'), cds = list('cd');
   if (!books.length && !cds.length) return null;
   return <>
     <MangaPrinter books={books.map((m: any) => ({ key: m.key, label: m.label, cover: m.image }))} />
-    <CdWriter discs={cds.map((c: any) => ({ ...c, discPrint: true }))} />
+    <CdWriter discs={cds.map((c: any) => ({ key: c.key, label: c.label, image: c.image, discPrint: true, show: cdShow(c.option, c.label),
+      frame: c.details.cover_frame as Frame | undefined, discImage: c.details.disc_image_url || undefined, discFrame: c.details.disc_frame as Frame | undefined }))} />
   </>;
 }
 

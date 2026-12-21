@@ -17,7 +17,7 @@ import type { Frame } from './albumArt';
 import './serviceShop.css';
 import './cd.css';
 import './cdOptions.css';
-import { CdWriter } from './CdWriter';
+import { CdWriter, cdShow } from './CdWriter';
 import type { WriterDisc } from './CdWriter';
 
 /* ---------------------------------------------------------------------------------------------
@@ -748,6 +748,7 @@ function writerDiscs(orders: CdOrder[]): WriterDisc[] {
       const art = o.choices.find(x => x?.group_id === 'cd')?.art;
       const d = {
         label: o.price_label || tr('CD', 'ស៊ីឌី'),
+        show: cdShow(o.choices.find(x => x?.group_id === 'cd')?.art?.cd_option, o.price_label || ''),
         image: o.choices.map(x => https(x?.image_url)).find(Boolean),
         discPrint: /picture/i.test(o.price_label || ''),
         frame: toFrame(art?.cover_frame), discImage: https(art?.disc_image_url), discFrame: toFrame(art?.disc_frame),
