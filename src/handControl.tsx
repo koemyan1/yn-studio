@@ -87,7 +87,7 @@ export default function HandControl({hand,locked}:{hand:Hand;locked:boolean}){
   <button aria-pressed={on} onClick={()=>{setNote('');setOn(!on)}}>{on?'Turn hand control off':'Turn hand control on'}</button>
   {note&&<p role="status">{note}</p>}
   {on&&<><p><b>{awake?'Awake':'Show an open palm to start'}</b>. Video stays on this device and is never saved.</p>
-   <ul><li>Open palm: wake the room</li><li>Pinch an order: open its card</li><li>Keep pinching, move right, let go: choose a status</li><li>Pinch a button, then let go: press it</li><li>Hold a fist 1.5 seconds: lock</li></ul>
+   <ul><li>Open palm: wake the room</li><li>Pinch an order: open its card</li><li>Keep pinching, move right, let go: choose a status</li><li>Pinch a button, then let go: press it</li><li>Hold a fist 1.5 seconds: lock admin</li></ul>
    {createPortal(<div className="cmdCursor" ref={dot} aria-hidden="true"/>,document.body)}</>}
   <video ref={video} muted playsInline aria-hidden="true"/>
  </div>

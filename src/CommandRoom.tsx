@@ -5,6 +5,7 @@ import{supabase}from'./supabase';
 import{nextFor}from'./AdminServiceShop';
 import{stepUp}from'./core/api';
 import HandControl,{type Hand}from'./handControl';
+import{lockAdmin}from'./adminLock';
 import'./commandRoom.css';
 
 type Kind='orders'|'service_orders'|'service_requests'|'manga_orders';
@@ -17,7 +18,7 @@ const still=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,marksPaid:boolean)=>Promise<string|null>}){
  const[list,setList]=useState<Order[]>([]),[statuses,setStatuses]=useState<any[]>([]),[sel,setSel]=useState(''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
- const[locked,setLocked]=useState(()=>sessionStorage.getItem('yn-cmd-locked')==='1');
+ const[locked,setLocked]=useState(false);
  const host=useRef<HTMLDivElement>(null),data=useRef<Order[]>([]),lock=useRef(locked);
  const pick=useRef<(x:number,y:number)=>string>(()=>''),pulse=useRef(0),asked=useRef(0);
  const[dx,setDx]=useState(0),[choosing,setChoosing]=useState(false),[pending,setPending]=useState('');
@@ -119,7 +120,7 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
  const next=o?choices.filter(s=>s!==o.status):[];
  const hand:Hand={
   wake:()=>{pulse.current=1;load()},
-  lock:()=>setLock(true),
+  lock:lockAdmin,
   grab:(x,y)=>{
    const card=document.elementFromPoint(x,y)?.closest('.cmdCard');if(card)return!pending&&!choosing;
    const key=pick.current(x,y);if(key)setSel(key);return!!key},
@@ -130,7 +131,7 @@ export default function CommandRoom({onStatus}:{onStatus:(row:any,status:string,
  return <div className={'cmd'+(locked?' cmdLocked':'')}>
   <div className="cmdStage" ref={host} aria-label="Store planet with orbiting orders"/>
   {locked?<div className="cmdUnlock"><h2>Room locked</h2><button disabled={busy} onClick={passkey}>Unlock with Face ID</button></div>
-  :<><button className="cmdLock" onClick={()=>setLock(true)}>Lock room</button>
+  :<><button className="cmdLock" onClick={lockAdmin}>Lock room</button>
    <ul className="cmdKey">{list.map(x=><li key={x.key}><button onClick={()=>setSel(x.key)}><i style={{background:colour(x.status)}}/><b>{x.type} {x.no}</b><span>{nice(x.status)}</span></button></li>)}{!list.length&&<li>No orders to show yet.</li>}</ul></>}
   <HandControl hand={hand} locked={locked}/>
   <p className="cmdMsg" role="status">{msg}</p>
