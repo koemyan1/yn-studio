@@ -6,9 +6,9 @@
 .cdwKeys{position:absolute;right:12px;top:30px;display:flex;gap:7px}
 .cdwKeys i{width:11px;height:11px}
 .cdwSlot{position:absolute;left:50%;bottom:0;width:calc(var(--d) + 30px);height:10px;transform:translateX(-50%);border-radius:4px 4px 0 0;background:#000}
-.cdwBay{overflow:hidden;height:calc(var(--d) * .66 + 40px);perspective:600px}
-.cdwTray{position:relative;margin:0 auto;width:calc(var(--d) + 26px);height:calc(var(--d) * .66 + 24px);border-radius:0 0 10px 10px;background:linear-gradient(#1c1e22,#3a3e44);border-bottom:9px solid #15161a;box-shadow:0 8px 14px -8px rgba(0,0,0,.6);animation:cdwTray var(--t) both}
-.cdwFlat{position:absolute;left:13px;top:calc(var(--d) * -.17 + 12px);width:var(--d);height:var(--d);transform:scaleY(.66)}
+.cdwBay{overflow:hidden;height:calc(var(--d) + 40px)}
+.cdwTray{position:relative;margin:0 auto;width:calc(var(--d) + 26px);height:calc(var(--d) + 24px);border-radius:0 0 10px 10px;background:linear-gradient(#1c1e22,#3a3e44);border-bottom:9px solid #15161a;box-shadow:0 8px 14px -8px rgba(0,0,0,.6);animation:cdwTray var(--t) both}
+.cdwFlat{position:absolute;left:13px;top:12px;width:var(--d);height:var(--d)}
 .cdwBlank,.cdwDone{position:absolute;inset:0}
 .cdwBlank i{position:absolute;inset:41.5%;border-radius:50%;background:#2b2e33}
 .cdwDisc{display:block;position:absolute;inset:0;border-radius:50%;overflow:hidden}
