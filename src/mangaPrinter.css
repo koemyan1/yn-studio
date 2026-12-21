@@ -1,0 +1,26 @@
+.mgp{margin:0 auto 16px;max-width:340px;text-align:center;--w:108px;--h:150px;--t:7s}
+.mgpBay{position:relative;overflow:hidden}
+.mgpBay.in{height:96px}
+.mgpBay.out{height:calc(var(--h) + 22px)}
+.mgpBlank,.mgpPage,.mgpCover{position:absolute;left:50%;width:var(--w);margin-left:calc(var(--w) / -2);background:#fff;border-radius:4px;box-shadow:0 2px 8px rgba(25,16,45,.25)}
+.mgpBlank{top:6px;height:90px;animation:mgpIn var(--t) ease-in both}
+.mgpBox{position:relative;z-index:1;height:54px;border-radius:14px;background:linear-gradient(#f1eef7,#c9c3d8);box-shadow:0 10px 18px -10px rgba(25,16,45,.6)}
+.mgpBox span{position:absolute;inset:0;margin:auto;width:calc(var(--w) + 22px);height:8px;border-radius:4px;background:#221e33}
+.mgpPage,.mgpCover{top:6px;height:var(--h);animation:mgpP0 var(--t) both}
+.mgpPage{padding:12px 10px;box-sizing:border-box;display:grid;grid-template-rows:2fr 1fr 1fr;gap:6px}
+.mgpPage i{border:2px solid #3b3550;border-radius:2px}
+.mgpPage.p1{animation-name:mgpP1}.mgpPage.p2{animation-name:mgpP2}
+.mgpCover{overflow:hidden;animation-name:mgpCover}
+.mgpCover img{width:100%;height:100%;object-fit:cover;display:block}
+.mgp figcaption,.mgp figcaption span{display:block}
+.mgp figcaption span{font-size:.82rem;opacity:.7}
+@keyframes mgpIn{0%{transform:translateY(-110%)}8%,12%{transform:none}24%,100%{transform:translateY(120%)}}
+@keyframes mgpP0{0%,24%{transform:translateY(-115%)}36%,92%{transform:rotate(-7deg);opacity:1}100%{transform:rotate(-7deg);opacity:0}}
+@keyframes mgpP1{0%,36%{transform:translateY(-115%)}48%,92%{transform:rotate(5deg);opacity:1}100%{transform:rotate(5deg);opacity:0}}
+@keyframes mgpP2{0%,48%{transform:translateY(-115%)}60%,92%{transform:rotate(-2deg);opacity:1}100%{transform:rotate(-2deg);opacity:0}}
+@keyframes mgpCover{0%,62%{transform:translateY(-115%) scale(1.1)}76%,92%{transform:none;opacity:1}100%{opacity:0}}
+.mgpSteps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;list-style:none;margin:10px 0;padding:0;font-size:.68rem;text-align:center;line-height:1.25}
+.mgpSteps li{border-top:4px solid rgba(127,127,127,.25);padding-top:4px;opacity:.6}
+.mgpSteps li.past{border-color:#12a594;opacity:1}
+.mgpSteps li.now{border-color:#f59e0b;opacity:1;font-weight:700}
+@media (prefers-reduced-motion:reduce){.mgp *{animation:none!important}.mgpBlank{display:none}}

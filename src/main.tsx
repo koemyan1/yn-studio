@@ -1,3 +1,4 @@
+import { MakingScenes, makeSteps } from './MangaPrinter';
 import React,{lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import{createRoot}from'react-dom/client';
 import{BrowserRouter,Routes,Route,Link,NavLink,useNavigate,useNavigationType,useParams,useLocation}from'react-router-dom';
@@ -564,10 +565,10 @@ function Orders(){
  useEffect(()=>{if(viewId&&o.length&&!o.some((z:any)=>z.id===viewId))setViewId(null)},[o,viewId]);const[snackIds,setSnackIds]=useState<Set<string>>(new Set());useEffect(()=>{let live=true;snackOrderIds(o.map((x:any)=>({id:x.id,items:x.order_items||[]}))).then(r=>{if(live)setSnackIds(r)}).catch(()=>{});return()=>{live=false}},[o]);
  const payable=(x:any)=>x.payment_method==='Bakong KHQR'&&x.payment_status!=='paid'&&!['cancelled','rejected'].includes(x.status);
  const cardStage=(x:any)=>{const sn=snackIds.has(x.id),st=orderStage(x.status,sn),n=sn?5:6;const tone=st.k==='cancelled'?'bad':st.k==='done'?'good':st.k==='wait'||payable(x)?'wait':'go';return{st,n,tone}};
- return <><main className="shop ordersPage"><Top title={tr('Orders','ការបញ្ជាទិញ')} back/>{o.map(x=>{const{st,n,tone}=cardStage(x);const pay=payable(x);const canAgain=(x.order_items||[]).some((i:any)=>i.product_id);const walletLow=walletBal===null||walletBal+0.000001<Number(x.total||0);return(
+ return <><main className="shop ordersPage"><Top title={tr('Orders','ការបញ្ជាទិញ')} back/><MakingScenes orders={o}/>{o.map(x=>{const{st,n,tone}=cardStage(x);const pay=payable(x);const canAgain=(x.order_items||[]).some((i:any)=>i.product_id);const walletLow=walletBal===null||walletBal+0.000001<Number(x.total||0);return(
    <div className={'ordercard ordCard'} data-tone={tone} key={x.id}>
      <div className="ordHead"><div className="ordId"><b>#{x.order_number}</b><small>{new Date(x.created_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></div><Status s={x.status} meta={meta[x.status]}/></div>
-     <div className="ordTrack" aria-hidden="true">{Array.from({length:n},(_,i)=><i key={i} className={st.k==='cancelled'?'':st.k==='done'||i<st.step?'done':i===st.step?'now':''}/>)}</div>
+     {makeSteps(x)||<div className="ordTrack" aria-hidden="true">{Array.from({length:n},(_,i)=><i key={i} className={st.k==='cancelled'?'':st.k==='done'||i<st.step?'done':i===st.step?'now':''}/>)}</div>}
      <div className="ordItems">{x.order_items?.map((i:any)=><React.Fragment key={i.id}><div className="miniitem"><img src={i.product_image||''} alt=""/><span>{i.product_name} × {i.quantity}</span><b>{money(i.subtotal)}</b></div>{i.product_id&&orderCanReview(x,meta[x.status])&&<ReviewItemButton productId={i.product_id} productName={i.product_name} productImage={i.product_image}/>}</React.Fragment>)}</div>
      <div className="line total ordFoot"><span>{tr('Total','សរុប')}</span><b>{money(x.total)}</b></div>
      <div className="ordActions">

@@ -17,6 +17,8 @@ import type { Frame } from './albumArt';
 import './serviceShop.css';
 import './cd.css';
 import './cdOptions.css';
+import { CdWriter } from './CdWriter';
+import type { WriterDisc } from './CdWriter';
 
 /* ---------------------------------------------------------------------------------------------
    CD service (customer): /services/cd. Setup: docs/setup/CD-SERVICE-SETUP.md, SQL: supabase-cd-service.sql
@@ -712,25 +714,46 @@ async function fetchCdOrders(): Promise<CdOrder[]> {
   if (r.error) return [];
   return ((r.data as any[]) || []).map(o => ({ ...o, total: Number(o.total), result_paths: o.result_paths || [], quantity: Number(o.quantity) || 1, choices: Array.isArray(o.choices) ? o.choices : [] }));
 }
-const CD_STEPS = ['paid', 'in_progress', 'ready', 'done'] as const;
-function cdStepLabel(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
+type CdStep = 'paid' | 'in_progress' | 'ready' | 'delivering' | 'done';
+/** Delivery orders travel; pick-up orders skip the "Delivering" step. */
+const cdSteps = (f: MyOrder['fulfilment']): CdStep[] => f === 'delivery' ? ['paid', 'in_progress', 'ready', 'delivering', 'done'] : ['paid', 'in_progress', 'ready', 'done'];
+function cdStepLabel(s: CdStep) {
   if (s === 'paid') return tr('Paid', 'បានបង់');
-  if (s === 'in_progress') return tr('Making it', 'កំពុងធ្វើ');
-  if (s === 'done') return tr('Done', 'រួចរាល់');
-  return f === 'pickup' ? tr('Ready to pick up', 'រួចរាល់សម្រាប់មកយក') : tr('On its way', 'កំពុងដឹក');
+  if (s === 'in_progress') return tr('We\u2019re making it', 'យើងកំពុងធ្វើ');
+  if (s === 'ready') return tr('CD complete', 'ស៊ីឌីធ្វើរួច');
+  if (s === 'delivering') return tr('Delivering', 'កំពុងដឹក');
+  return tr('Complete', 'រួចរាល់');
 }
 /** The one sentence above the tracker: what is happening to the CD right now. */
-function cdStepHint(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
+function cdStepHint(s: CdStep, f: MyOrder['fulfilment']) {
   if (s === 'paid') return tr('Payment received. We will start soon.', 'បានទទួលការបង់ប្រាក់។ យើងនឹងចាប់ផ្ដើមឆាប់ៗ។');
   if (s === 'in_progress') return tr('Your CD is being made.', 'កំពុងធ្វើស៊ីឌីរបស់អ្នក។');
-  if (s === 'done') return tr('All done. Enjoy the music!', 'រួចរាល់ហើយ។ រីករាយជាមួយតន្ត្រី!');
-  return f === 'pickup' ? tr('Ready. Come and pick it up!', 'រួចរាល់ហើយ។ សូមមកយក!') : tr('On its way to you.', 'កំពុងដឹកទៅជូនអ្នក។');
+  if (s === 'ready') return f === 'pickup' ? tr('Ready. Come and pick it up!', 'រួចរាល់ហើយ។ សូមមកយក!') : tr('Made. Waiting to be sent out.', 'ធ្វើរួចហើយ។ រង់ចាំការដឹកជញ្ជូន។');
+  if (s === 'delivering') return tr('On its way to you.', 'កំពុងដឹកទៅជូនអ្នក។');
+  return tr('All done. Enjoy the music!', 'រួចរាល់ហើយ។ រីករាយជាមួយតន្ត្រី!');
 }
-function cdStepIcon(s: (typeof CD_STEPS)[number], f: MyOrder['fulfilment']) {
+function cdStepIcon(s: CdStep) {
   if (s === 'paid') return <CreditCard />;
   if (s === 'in_progress') return <Disc />;
-  if (s === 'done') return <PackageCheck />;
-  return f === 'pickup' ? <Store /> : <Truck />;
+  if (s === 'ready') return <PackageCheck />;
+  if (s === 'delivering') return <Truck />;
+  return <Check />;
+}
+/** Every disc still being made, oldest order first, one entry per copy. */
+function writerDiscs(orders: CdOrder[]): WriterDisc[] {
+  const https = (u: unknown) => typeof u === 'string' && u.startsWith('https://') ? u : undefined;
+  return orders.filter(o => o.status === 'in_progress')
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .flatMap(o => {
+      const art = o.choices.find(x => x?.group_id === 'cd')?.art;
+      const d = {
+        label: o.price_label || tr('CD', 'ស៊ីឌី'),
+        image: o.choices.map(x => https(x?.image_url)).find(Boolean),
+        discPrint: /picture/i.test(o.price_label || ''),
+        frame: toFrame(art?.cover_frame), discImage: https(art?.disc_image_url), discFrame: toFrame(art?.disc_frame),
+      };
+      return Array.from({ length: o.quantity }, (_, k) => ({ ...d, key: o.id + k }));
+    });
 }
 function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) {
   const [expanded, setExpanded] = useState(false);
@@ -738,7 +761,8 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
   const printed = /picture/i.test(o.price_label || '');
   const art = o.choices.find(x => x?.group_id === 'cd')?.art;
   const artDisc: string | undefined = typeof art?.disc_image_url === 'string' && art.disc_image_url.startsWith('https://') ? art.disc_image_url : undefined;
-  const at = Math.max(0, CD_STEPS.indexOf(o.status as any));
+  const steps = cdSteps(o.fulfilment);
+  const at = Math.max(0, steps.indexOf(o.status as CdStep));
   const cancelled = o.status === 'cancelled';
   const unpaid = o.status === 'awaiting_payment';
   const done = o.status === 'done';
@@ -747,7 +771,7 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
   const tone = cancelled ? 'off' : unpaid ? (wait ? 'wait' : 'off') : done ? 'done' : 'making';
   const chip = cancelled ? tr('Cancelled', 'បានលុបចោល')
     : unpaid ? (wait ? tr('Waiting for payment', 'រង់ចាំការទូទាត់') : tr('Expired', 'ផុតកំណត់'))
-    : cdStepLabel(CD_STEPS[at], o.fulfilment);
+    : cdStepLabel(steps[at]);
   return (
     <li className={'cdTicket cdTicketCompact tone-' + tone}>
       <button type="button" className="cdOrderSummary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
@@ -769,10 +793,10 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
           <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
           <small className="cdTicketDate">{new Date(o.created_at).toLocaleDateString()}</small>
           {making || done ? <ol className="cdLine" aria-label={tr('Order progress', 'វឌ្ឍនភាពការបញ្ជាទិញ')}>
-            {CD_STEPS.map((step, i) => (
+            {steps.map((step, i) => (
               <li key={step} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
-                <i aria-hidden="true">{i < at ? <Check /> : cdStepIcon(step, o.fulfilment)}</i>
-                <div><b>{cdStepLabel(step, o.fulfilment)}</b>{i === at && <small>{cdStepHint(step, o.fulfilment)}</small>}</div>
+                <i aria-hidden="true">{i < at ? <Check /> : cdStepIcon(step)}</i>
+                <div><b>{cdStepLabel(step)}</b>{i === at && <small>{cdStepHint(step, o.fulfilment)}</small>}</div>
               </li>
             ))}
           </ol> : null}
@@ -956,6 +980,7 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
         {orders.length > 0 && (
           <section className="cdMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
             <h2 className="cdOrdersTitle"><Disc />{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
+            <CdWriter discs={writerDiscs(orders)} />
             <ul className="cdOrders">
               {orders.map(o => <CdOrderCard key={o.id} o={o} onPay={() => setPayOrder({ id: o.id, total: o.total })} />)}
             </ul>

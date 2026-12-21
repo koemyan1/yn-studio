@@ -260,8 +260,15 @@ function OptionRow({ o, j, n, onSave, onMove, onDelete }: any) {
 
 /* ============================================ SERVICE ORDERS ============================================ */
 
-const STATUSES = ['awaiting_payment', 'paid', 'in_progress', 'ready', 'done', 'cancelled'];
+const STATUSES = ['awaiting_payment', 'paid', 'in_progress', 'ready', 'delivering', 'done', 'cancelled'];
 const NEXT: Record<string, string[]> = { paid: ['in_progress'], in_progress: ['ready', 'paid'], ready: ['done', 'in_progress'], done: ['ready'] };
+const nextFor = (o: any): string[] => {
+  if (o.service_key !== 'cd' || o.fulfilment !== 'delivery') return NEXT[o.status] || [];
+  if (o.status === 'ready') return ['delivering', 'in_progress'];
+  if (o.status === 'delivering') return ['done', 'ready'];
+  if (o.status === 'done') return ['delivering'];
+  return NEXT[o.status] || [];
+};
 const nice = (s: string) => s.replace('_', ' ');
 const RESULT_TYPES = '.png,.jpg,.jpeg,.webp,.gif,.svg,.pdf,.zip,.eps,.ai';
 const fileLabel = (p: string) => (p.split('/').pop() || p).replace(/^[0-9a-f-]{36}-/i, '');
@@ -430,9 +437,9 @@ function OrderDetail({ o, person, name, onChanged, onClose }: { o: any; person: 
         </div>
       )}
 
-      {paid && o.status !== 'cancelled' && (NEXT[o.status] || []).length > 0 && (
+      {paid && o.status !== 'cancelled' && nextFor(o).length > 0 && (
         <div className="saBtns">
-          {(NEXT[o.status] || []).map(s => <button key={s} className={s === 'in_progress' || s === 'ready' || s === 'done' ? 'pri' : ''} disabled={busy} onClick={() => update({ status: s }, `Moved to ${nice(s)}. The customer is notified.`)}>Mark {nice(s)}</button>)}
+          {nextFor(o).map(s => <button key={s} className={s === 'in_progress' || s === 'ready' || s === 'delivering' || s === 'done' ? 'pri' : ''} disabled={busy} onClick={() => update({ status: s }, `Moved to ${nice(s)}. The customer is notified.`)}>Mark {nice(s)}</button>)}
         </div>
       )}
 

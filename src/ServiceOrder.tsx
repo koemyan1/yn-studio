@@ -419,7 +419,7 @@ export async function openResult(path: string) {
 const fileLabel = (p: string) => (p.split('/').pop() || p).replace(/^[0-9a-f-]{36}-/i, '');
 
 export function ServiceOrderCard({ o, title, onPay }: { o: MyOrder; title: string; onPay: (id: string) => void }) {
-  const at = STEPS.indexOf(o.status as any);
+  const at = STEPS.indexOf((o.status === 'delivering' ? 'ready' : o.status) as any);
   const cancelled = o.status === 'cancelled';
   const files = o.result_paths || [];
   return (
