@@ -28,12 +28,18 @@ export function CdWriter({ discs }: { discs: WriterDisc[] }) {
     <figure className={'cdw ' + (d.show || 'disc') + (still ? ' still' : '')}>
       {/* key restarts every animation for the next disc */}
       <div className="cdwStage" key={n} aria-hidden="true">
-        <div className="cdwBay in"><span className="cdwBlank"><i /></span></div>
-        <div className="cdwDrive"><span className="cdwLed" /><span className="cdwSlot" /><span className="cdwBar"><i onAnimationEnd={e => e.stopPropagation()} /></span></div>
-        <div className="cdwBay out">
-          <span className="cdwDone" onAnimationEnd={e => { if (e.animationName === 'cdwOut' || e.animationName === 'cdwCase') setN(v => v + 1); }}>
-            <AlbumArt show={d.show || 'disc'} image={d.image} discPrint={d.discPrint} frame={d.frame} discImage={d.discImage} discFrame={d.discFrame} />
-          </span>
+        <div className="cdwDeck">
+          <span className="cdwPower" /><span className="cdwLed" />
+          <span className="cdwKeys"><i /><i /><i /><i /></span>
+          <span className="cdwSlot" />
+        </div>
+        <div className="cdwBay">
+          <div className="cdwTray" onAnimationEnd={e => { if (e.target === e.currentTarget) setN(v => v + 1); }}>
+            <div className="cdwFlat">
+              <span className="cdwBlank"><i /></span>
+              <span className="cdwDone"><AlbumArt show={d.show === 'case' ? 'case' : 'disc'} image={d.image} discPrint={d.discPrint} frame={d.frame} discImage={d.discImage} discFrame={d.discFrame} /></span>
+            </div>
+          </div>
         </div>
       </div>
       <figcaption>
