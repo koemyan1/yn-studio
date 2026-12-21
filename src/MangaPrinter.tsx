@@ -38,15 +38,16 @@ const stepOf = (s: string) => {
 };
 const madeItems = (o: any, type: 'manga' | 'cd') => (o.order_items || []).filter((x: any) => x.item_type === type && !/case only/i.test(x.product_name + JSON.stringify(x.selected_options || {})));
 
-/** Everything being made right now, oldest order first, one entry per copy. */
-export function MakingScenes({ orders }: { orders: any[] }) {
-  const list = (type: 'manga' | 'cd') => orders.filter(o => stepOf(o.status) === 1)
-    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
-    .flatMap(o => madeItems(o, type).flatMap((x: any) => Array.from({ length: Number(x.quantity) || 1 }, (_, k) => ({ key: x.id + k, label: x.product_name as string, image: x.product_image as string | undefined }))));
-  const cds = list('cd');
+/** The printer / CD writer for one order (null once it has left, so the delivery animation takes over). */
+export function makingScene(o: any) {
+  const at = stepOf(o.status);
+  if (at < 0 || at > 2) return null;
+  const list = (type: 'manga' | 'cd') => madeItems(o, type).flatMap((x: any) => Array.from({ length: Number(x.quantity) || 1 }, (_, k) => ({ key: x.id + k, label: x.product_name as string, image: x.product_image as string | undefined })));
+  const books = list('manga'), cds = list('cd');
+  if (!books.length && !cds.length) return null;
   return <>
-    <MangaPrinter books={list('manga').map(m => ({ key: m.key, label: m.label, cover: m.image }))} />
-    <CdWriter discs={cds.map(c => ({ ...c, discPrint: true }))} />
+    <MangaPrinter books={books.map((m: any) => ({ key: m.key, label: m.label, cover: m.image }))} />
+    <CdWriter discs={cds.map((c: any) => ({ ...c, discPrint: true }))} />
   </>;
 }
 

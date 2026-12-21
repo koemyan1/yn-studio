@@ -742,7 +742,7 @@ function cdStepIcon(s: CdStep) {
 /** Every disc still being made, oldest order first, one entry per copy. */
 function writerDiscs(orders: CdOrder[]): WriterDisc[] {
   const https = (u: unknown) => typeof u === 'string' && u.startsWith('https://') ? u : undefined;
-  return orders.filter(o => o.status === 'in_progress')
+  return orders.filter(o => ['paid', 'in_progress', 'ready'].includes(o.status))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .flatMap(o => {
       const art = o.choices.find(x => x?.group_id === 'cd')?.art;
@@ -784,10 +784,10 @@ function CdOrderCard({ o, onPay }: { o: CdOrder; onPay: (id: string) => void }) 
         <span className="cdOrderSummaryEnd"><b>{money(o.total)}</b><span>{expanded ? tr('Hide', 'បិទ') : tr('View', 'មើល')} <span aria-hidden="true">{expanded ? '⌃' : '⌄'}</span></span></span>
       </button>
       {expanded && <div className="cdTicketExpanded">
-        <div className="cdTicketHero">
+        <div className={'cdTicketHero' + (writerDiscs([o]).length ? ' writing' : '')}>
           <span className="cdTicketChip"><i aria-hidden="true" />{chip}</span>
           <span className="cdTicketNo">{svcNo(o.id)}</span>
-          <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} frame={toFrame(art?.cover_frame)} discImage={artDisc} discFrame={toFrame(art?.disc_frame)} label={o.price_label} /></div>
+          {writerDiscs([o]).length ? <CdWriter discs={writerDiscs([o])} /> : <div className="cdTicketArt"><AlbumArt size="md" spin={making} image={image} discPrint={printed} frame={toFrame(art?.cover_frame)} discImage={artDisc} discFrame={toFrame(art?.disc_frame)} label={o.price_label} /></div>}
         </div>
         <div className="cdTicketBody">
           <b className="cdTicketTitle">{o.price_label || tr('CD', 'ស៊ីឌី')}</b>
@@ -980,7 +980,6 @@ export default function CdPage({ Top, Nav, api, bakongOn, PayModal }: Chrome) {
         {orders.length > 0 && (
           <section className="cdMine" aria-label={tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}>
             <h2 className="cdOrdersTitle"><Disc />{tr('Your CD orders', 'ការបញ្ជាទិញស៊ីឌីរបស់អ្នក')}</h2>
-            <CdWriter discs={writerDiscs(orders)} />
             <ul className="cdOrders">
               {orders.map(o => <CdOrderCard key={o.id} o={o} onPay={() => setPayOrder({ id: o.id, total: o.total })} />)}
             </ul>

@@ -1,4 +1,4 @@
-import { MakingScenes, makeSteps } from './MangaPrinter';
+import { makingScene, makeSteps } from './MangaPrinter';
 import React,{lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import{createRoot}from'react-dom/client';
 import{BrowserRouter,Routes,Route,Link,NavLink,useNavigate,useNavigationType,useParams,useLocation}from'react-router-dom';
@@ -540,13 +540,13 @@ function OrderView({x,meta,snack=false,onClose,onPay}:{x:any,meta?:any,snack?:bo
   return <div className="ordView" role="dialog" aria-modal="true">
     <div className="ordViewBar"><button className="icon" onClick={onClose} aria-label="Back"><ArrowLeft/></button><b>#{x.order_number}</b><Status s={x.status} meta={meta}/></div>
     <div className="ordViewBody">
-      <div className={'osScene '+st.k} key={st.k+st.place}>
+      {makingScene(x)||<div className={'osScene '+st.k} key={st.k+st.place}>
         {st.k==='wait'?<div className="osBadge amber"><Clock3/></div>:st.k==='cancelled'?<div className="osBadge red"><X/></div>:st.k==='done'?<div className="payDoneBadge"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26"/><path d="M15 27l7 7 15-16"/></svg></div>:<OrderScene k={st.k} place={st.place}/>}
         {tag&&<span className="osTag">{tag}</span>}
-      </div>
-      <h2 className="osTitle">{tr(a,b)}</h2>
+      </div>}
+      {!makeSteps(x)&&<h2 className="osTitle">{tr(a,b)}</h2>}
       {unpaid&&<button className="wide" onClick={onPay}>{tr('Pay now with KHQR','ទូទាត់ភ្លាមៗតាម KHQR')}</button>}
-      {st.k!=='cancelled'&&<ol className="osSteps">{steps.map((z,i)=><li key={i} className={st.k==='done'||i<st.step?'done':i===st.step?'now':''}><i>{(st.k==='done'||i<st.step)&&<CheckCircle2/>}</i><span>{z[0]}</span></li>)}</ol>}
+      {makeSteps(x)||st.k!=='cancelled'&&<ol className="osSteps">{steps.map((z,i)=><li key={i} className={st.k==='done'||i<st.step?'done':i===st.step?'now':''}><i>{(st.k==='done'||i<st.step)&&<CheckCircle2/>}</i><span>{z[0]}</span></li>)}</ol>}
       <section className="osCard"><b>{tr('Items','ទំនិញ')}</b>{x.order_items?.map((i:any)=><React.Fragment key={i.id}><div className="miniitem"><img src={i.product_image||''}/><span>{i.product_name} x {i.quantity}</span><b>{money(i.subtotal)}</b></div>{i.product_id&&orderCanReview(x,meta)&&<ReviewItemButton productId={i.product_id} productName={i.product_name} productImage={i.product_image}/>}</React.Fragment>)}<div className="line total"><span>{tr('Total','សរុប')}</span><b>{money(x.total)}</b></div></section>
       {x.delivery_address&&<section className="osCard"><b>{tr('Delivery','ដឹកជញ្ជូន')}</b><p>{x.delivery_name&&<>{x.delivery_name}<br/></>}{x.delivery_phone&&<>{x.delivery_phone}<br/></>}{x.delivery_address}</p><small>{new Date(x.created_at).toLocaleString()}</small></section>}
       {x.tracking_enabled&&x.delivery_lat&&<section className="osCard"><b>{tr('Live delivery','ការដឹកជញ្ជូនផ្ទាល់')}</b><DeliveryMap order={x}/></section>}
@@ -565,7 +565,7 @@ function Orders(){
  useEffect(()=>{if(viewId&&o.length&&!o.some((z:any)=>z.id===viewId))setViewId(null)},[o,viewId]);const[snackIds,setSnackIds]=useState<Set<string>>(new Set());useEffect(()=>{let live=true;snackOrderIds(o.map((x:any)=>({id:x.id,items:x.order_items||[]}))).then(r=>{if(live)setSnackIds(r)}).catch(()=>{});return()=>{live=false}},[o]);
  const payable=(x:any)=>x.payment_method==='Bakong KHQR'&&x.payment_status!=='paid'&&!['cancelled','rejected'].includes(x.status);
  const cardStage=(x:any)=>{const sn=snackIds.has(x.id),st=orderStage(x.status,sn),n=sn?5:6;const tone=st.k==='cancelled'?'bad':st.k==='done'?'good':st.k==='wait'||payable(x)?'wait':'go';return{st,n,tone}};
- return <><main className="shop ordersPage"><Top title={tr('Orders','ការបញ្ជាទិញ')} back/><MakingScenes orders={o}/>{o.map(x=>{const{st,n,tone}=cardStage(x);const pay=payable(x);const canAgain=(x.order_items||[]).some((i:any)=>i.product_id);const walletLow=walletBal===null||walletBal+0.000001<Number(x.total||0);return(
+ return <><main className="shop ordersPage"><Top title={tr('Orders','ការបញ្ជាទិញ')} back/>{o.map(x=>{const{st,n,tone}=cardStage(x);const pay=payable(x);const canAgain=(x.order_items||[]).some((i:any)=>i.product_id);const walletLow=walletBal===null||walletBal+0.000001<Number(x.total||0);return(
    <div className={'ordercard ordCard'} data-tone={tone} key={x.id}>
      <div className="ordHead"><div className="ordId"><b>#{x.order_number}</b><small>{new Date(x.created_at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></div><Status s={x.status} meta={meta[x.status]}/></div>
      {makeSteps(x)||<div className="ordTrack" aria-hidden="true">{Array.from({length:n},(_,i)=><i key={i} className={st.k==='cancelled'?'':st.k==='done'||i<st.step?'done':i===st.step?'now':''}/>)}</div>}

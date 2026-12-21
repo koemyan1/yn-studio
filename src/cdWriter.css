@@ -18,3 +18,4 @@ html body .cdwDone .cdAlbum.onlyDisc{position:absolute;width:calc(var(--d) / .63
 @keyframes cdwBar{0%,32%{transform:scaleX(0)}58%,100%{transform:scaleX(1)}}
 .cdw.still *{animation:none!important}
 .cdw.still .cdwBlank,.cdw.still .cdwBar{display:none}
+html body .cdTicketHero.writing{display:block;height:auto;min-height:0;aspect-ratio:auto;padding:44px 12px 8px}
