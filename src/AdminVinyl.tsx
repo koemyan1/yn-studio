@@ -21,6 +21,7 @@ export function VinylHost() {
   const [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [dur, setDur] = useState(0);
   const [edit, setEdit] = useState(''), [vol, setVol] = useState(0.8), [q, setQ] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(() => localStorage.getItem('yn-vinyl-auto') !== '0');
+  const [focus, setFocus] = useState(() => localStorage.getItem('yn-vinyl-focus') === '1');
   const audio = useRef<HTMLAudioElement>(null), lock = useRef(false), onDeck = useRef('');
   const x = useMotionValue(3), y = useMotionValue(16), scale = useMotionValue(1), z = useMotionValue(1), arm = useMotionValue(0), lift = useMotionValue(0);
   const left = useTransform(x, v => v + '%'), top = useTransform(y, v => v + '%');
@@ -135,7 +136,8 @@ export function VinylHost() {
   const found = tracks.filter(t => (t.title + ' ' + t.album + ' ' + t.artist).toLowerCase().includes(q.toLowerCase()));
   const albums = [...new Set(found.map(key))].map(k => found.filter(t => key(t) === k));
 
-  const room = <div className="vr">
+  const room = <div className={focus ? 'vr vrFocus' : 'vr'}>
+    <button className="vrSmall vrToggle" onClick={() => { setFocus(!focus); localStorage.setItem('yn-vinyl-focus', focus ? '0' : '1'); }}>{focus ? 'Show everything' : 'Player only'}</button>
     <div className="vrStage">
       <div className="vrDeck" /><div className="vrPlatter" />
       <motion.button className="vrRecord" style={{ left, top, scale, zIndex: z, visibility: cur ? 'visible' : 'hidden' }} onClick={toggle} aria-label="Play or pause">
@@ -150,16 +152,15 @@ export function VinylHost() {
       <label>Volume<input type="range" min={0} max={1} step={0.01} value={vol} onChange={e => setVol(+e.target.value)} /></label>
       <label><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('yn-vinyl-auto', e.target.checked ? '1' : '0'); }} />Autoplay all songs</label>
       {msg && <p role="status">{msg}</p>}</div>
-    <section className="vrCabinet">
+    {!focus && <><section className="vrCabinet">
       <input className="vrSearch" placeholder="Search albums or artists" value={q} onChange={e => setQ(e.target.value)} />
       <div className="vrShelves">{albums.map(list => { const k = key(list[0]), on = !!cur && key(cur) === k; return <article key={k} className={on ? 'on' : ''}>
         <button className="vrPick" disabled={busy} onClick={() => choose(list[0])} aria-label={`Play ${list[0].album} by ${list[0].artist}`}>
           <span className="vrPeek"><i style={art(list[0])} /></span><span className="vrCover" style={art(list[0])}>{!list[0].cover && list[0].album}</span></button>
         <div className="vrPlate"><b>{list[0].album}</b><small>{[...new Set(list.map(t => t.artist))].join(', ')}</small></div>
         <button className="vrSmall" onClick={() => setEdit(edit === k ? '' : k)}>{edit === k ? 'Done' : 'Edit'}</button>
-        <ol>{list.map((t, n) => <li key={t.id}><button className="vrSong" disabled={busy} onClick={() => choose(t)}>{n + 1}. {t.title}<small> · {t.artist}</small></button>
-          {edit === k && <button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button>}</li>)}</ol>
-        {edit === k && <button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album</button>}
+        {edit === k && <><ol>{list.map(t => <li key={t.id}><span>{t.title}</span><button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button></li>)}</ol>
+          <button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album</button></>}
       </article>; })}
         {!albums.length && <p>{q ? 'No matches.' : 'The cabinet is empty. Add your first record below.'}</p>}</div>
     </section>
@@ -184,11 +185,12 @@ export function VinylHost() {
         </fieldset>)}
         <button disabled={saving}>{saving ? 'Uploading…' : `Add ${rows.length} song${rows.length > 1 ? 's' : ''}`}</button></>}
     </form>}
+    </>}
   </div>;
 
   return <>
     <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onEnded={() => auto ? step(1) : run(async () => { await needleUp(); audio.current!.currentTime = 0; await move(lift, 0, 0.2); })} />
-    {target && createPortal(room, target)}
+    {target && createPortal(room, focus ? document.body : target)}
     {admin && !target && cur && path !== '/admin/vinyl' && <div className="vrMini">
       <Link to="/admin/vinyl" className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }} aria-label="Open record room"><i style={art(cur)} /></Link>
       <span><b>{cur.album}</b><small>{cur.artist}</small></span>{controls}</div>}

@@ -41,3 +41,7 @@
 .vr .vrAdd{display:block;margin:0 auto}
 .vrUpload{display:grid;gap:10px;max-width:520px;margin:14px auto 0}.vrUpload fieldset{display:grid;gap:8px;min-width:0;border:1px solid #6b4e33;border-radius:8px}.vrUpload legend{font-size:12px;overflow-wrap:anywhere}
 .vrUpload input[type=radio]{width:auto}
+.vrShelves article,.vrShelves article.on{background:none;box-shadow:none}
+.vrShelves li{justify-content:space-between;margin-top:5px}
+.vr .vrToggle{display:block;margin:0 0 10px auto}
+.vr.vrFocus{position:fixed;inset:0;z-index:2000;border-radius:0;overflow:auto;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
