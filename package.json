@@ -17,9 +17,7 @@
     "scan:secrets": "node tools/scan-secrets.mjs",
     "security:smoke": "node tools/security-smoke.mjs",
     "schema:coverage": "node tools/schema-coverage.mjs",
-    "dev:server": "node server/index.js",
-    "prebuild": "node tools/get-hand-model.mjs",
-    "predev": "node tools/get-hand-model.mjs"
+    "dev:server": "node server/index.js"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
