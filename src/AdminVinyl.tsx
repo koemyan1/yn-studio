@@ -6,7 +6,8 @@ import { supabase } from './supabase';
 import './vinyl.css';
 
 type Track = { id: string; album: string; artist: string; title: string; audio_path: string; cover_path: string | null; cover?: string };
-const key = (t: Track) => t.artist + '\n' + t.album;
+const key = (t: Track) => t.album;
+type Row = { id: string; file: File; title: string; artist: string; album: string; cover: File | null };
 
 /* The page only provides an empty slot; the player itself lives in App so music survives page changes. */
 let slot: HTMLElement | null = null; const subs = new Set<() => void>();
@@ -25,7 +26,7 @@ export function VinylHost() {
   const left = useTransform(x, v => v + '%'), top = useTransform(y, v => v + '%');
 
   const load = async () => {
-    const { data, error } = await supabase.from('vinyl_tracks').select('*').order('artist').order('album').order('created_at');
+    const { data, error } = await supabase.from('vinyl_tracks').select('*').order('created_at');
     if (error) return setMsg(error.message);
     const paths = [...new Set((data || []).map(t => t.cover_path).filter(Boolean))] as string[];
     const signed = paths.length ? (await supabase.storage.from('vinyl').createSignedUrls(paths, 43200)).data || [] : [];
@@ -97,25 +98,32 @@ export function VinylHost() {
     if (cur && ids.includes(cur.id)) { const next = { ...cur, ...change }; setCur(next); onDeck.current = key(next); }
     await load();
   };
-  const renameAlbum = (t: Track) => {
-    const album = prompt('Album name', t.album)?.trim(); if (!album) return;
-    const artist = prompt('Artist', t.artist)?.trim(); if (!artist) return;
-    save(tracks.filter(o => key(o) === key(t)).map(o => o.id), { album, artist });
-  };
-
-  async function upload(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const form = e.currentTarget, f = new FormData(form);
-    const artist = String(f.get('artist')).trim(), album = String(f.get('album')).trim(), art = f.get('art') as File;
+  const renameAlbum = (t: Track) => { const album = prompt('Album name', t.album)?.trim(); if (album) save(tracks.filter(o => key(o) === key(t)).map(o => o.id), { album }); };
+  const [adding, setAdding] = useState(false), [rows, setRows] = useState<Row[]>([]), [album, setAlbum] = useState(''), [cover, setCover] = useState<File | null>(null), [saving, setSaving] = useState(false);
+  const [same, setSame] = useState(true);
+  const change = (id: string, part: Partial<Row>) => setRows(r => r.map(o => o.id === id ? { ...o, ...part } : o));
+  const moveUp = (i: number) => setRows(r => { const n = [...r]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; });
+  async function upload(e: React.FormEvent) {
+    e.preventDefault(); if (!rows.length) return;
+    const albumOf = (r: Row) => (same ? album : r.album).trim();
+    if (rows.some(r => !r.title.trim() || !r.artist.trim() || !albumOf(r))) return setMsg('Fill in every song name, artist and album.');
     const put = async (file: File) => { const p = crypto.randomUUID() + '.' + file.name.split('.').pop(); const r = await supabase.storage.from('vinyl').upload(p, file, { contentType: file.type }); if (r.error) throw r.error; return p; };
-    setMsg('Uploading…');
+    setSaving(true);
     try {
-      const cover_path = art?.size ? await put(art) : tracks.find(t => t.artist === artist && t.album === album)?.cover_path ?? null;
-      for (const file of f.getAll('mp3') as File[]) {
-        const r = await supabase.from('vinyl_tracks').insert({ artist, album, cover_path, title: file.name.replace(/\.mp3$/i, ''), audio_path: await put(file) });
-        if (r.error) throw r.error;
+      const covers = new Map<string, string | null>(); // one artwork per album
+      for (const row of rows) {
+        const name = albumOf(row), file = same ? cover : row.cover;
+        if (file && !covers.has(name)) covers.set(name, await put(file));
       }
-      form.reset(); setMsg('Added to your crate.'); load();
+      for (const [i, row] of rows.entries()) { // one at a time, so they keep this order
+        setMsg(`Uploading ${i + 1} of ${rows.length}…`);
+        const r = await supabase.from('vinyl_tracks').insert({ album: albumOf(row), artist: row.artist.trim(), title: row.title.trim(), cover_path: covers.get(albumOf(row)) ?? tracks.find(t => t.album === albumOf(row))?.cover_path ?? null, audio_path: await put(row.file) });
+        if (r.error) throw r.error;
+        setRows(list => list.filter(o => o.id !== row.id));
+      }
+      setAlbum(''); setCover(null); setAdding(false); setMsg('Added to your cabinet.');
     } catch (err: any) { setMsg('Upload failed: ' + err.message); }
+    setSaving(false); load();
   }
 
   const art = (t: Track | null) => t?.cover ? { backgroundImage: `url("${t.cover}")` } : undefined;
@@ -147,18 +155,35 @@ export function VinylHost() {
       <div className="vrShelves">{albums.map(list => { const k = key(list[0]), on = !!cur && key(cur) === k; return <article key={k} className={on ? 'on' : ''}>
         <button className="vrPick" disabled={busy} onClick={() => choose(list[0])} aria-label={`Play ${list[0].album} by ${list[0].artist}`}>
           <span className="vrPeek"><i style={art(list[0])} /></span><span className="vrCover" style={art(list[0])}>{!list[0].cover && list[0].album}</span></button>
-        <div className="vrPlate"><b>{list[0].album}</b><small>{list[0].artist}</small></div>
+        <div className="vrPlate"><b>{list[0].album}</b><small>{[...new Set(list.map(t => t.artist))].join(', ')}</small></div>
         <button className="vrSmall" onClick={() => setEdit(edit === k ? '' : k)}>{edit === k ? 'Done' : 'Edit'}</button>
-        {edit === k && <ol><li><button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album or artist</button></li>
-          {list.map(t => <li key={t.id}><span>{t.title}</span><button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button></li>)}</ol>}
+        <ol>{list.map((t, n) => <li key={t.id}><button className="vrSong" disabled={busy} onClick={() => choose(t)}>{n + 1}. {t.title}<small> · {t.artist}</small></button>
+          {edit === k && <button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button>}</li>)}</ol>
+        {edit === k && <button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album</button>}
       </article>; })}
         {!albums.length && <p>{q ? 'No matches.' : 'The cabinet is empty. Add your first record below.'}</p>}</div>
     </section>
-    <form className="vrUpload" onSubmit={upload}>
-      <input name="artist" placeholder="Artist" required /><input name="album" placeholder="Album" required />
-      <label>MP3 files<input name="mp3" type="file" accept=".mp3,audio/mpeg" multiple required /></label>
-      <label>Album artwork<input name="art" type="file" accept="image/*" /></label>
-      <button>Add to crate</button></form>
+    <button className="vrAdd" onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add songs'}</button>
+    {adding && <form className="vrUpload" onSubmit={upload}>
+      <label>1. Choose MP3 files<input type="file" accept=".mp3,audio/mpeg" multiple disabled={saving} onChange={e => { const picked = [...(e.target.files || [])].map(file => ({ id: crypto.randomUUID(), file, title: '', artist: '', album: '', cover: null })); setRows(r => [...r, ...picked]); e.target.value = ''; }} /></label>
+      {rows.length > 0 && <>
+        <label><input type="radio" name="albums" checked={same} onChange={() => setSame(true)} />Same album</label>
+        <label><input type="radio" name="albums" checked={!same} onChange={() => setSame(false)} />Different albums</label>
+        {same && <>
+          <input placeholder="Album name" value={album} onChange={e => setAlbum(e.target.value)} required />
+          <label>Album artwork<input type="file" accept="image/*" onChange={e => setCover(e.target.files?.[0] || null)} /></label></>}
+        {rows.map((r, i) => <fieldset key={r.id} disabled={saving}>
+          <legend>{i + 1}. {r.file.name}</legend>
+          <input placeholder="Song name" value={r.title} onChange={e => change(r.id, { title: e.target.value })} required />
+          <input placeholder="Artist name" value={r.artist} onChange={e => change(r.id, { artist: e.target.value })} required />
+          {!same && <>
+            <input placeholder="Album name" value={r.album} onChange={e => change(r.id, { album: e.target.value })} required />
+            <label>Artwork<input type="file" accept="image/*" onChange={e => change(r.id, { cover: e.target.files?.[0] || null })} /></label>
+            {r.cover && <small>Artwork: {r.cover.name}</small>}</>}
+          <span><button type="button" className="vrSmall" disabled={!i} onClick={() => moveUp(i)}>↑ Move up</button> <button type="button" className="vrSmall" onClick={() => setRows(list => list.filter(o => o.id !== r.id))}>Remove</button></span>
+        </fieldset>)}
+        <button disabled={saving}>{saving ? 'Uploading…' : `Add ${rows.length} song${rows.length > 1 ? 's' : ''}`}</button></>}
+    </form>}
   </div>;
 
   return <>

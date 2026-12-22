@@ -20,8 +20,7 @@
 .vrControls{display:flex;gap:8px;justify-content:center}
 .vr label{display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 0}
 .vr input[type=range]{accent-color:var(--amber);width:min(420px,60%)}
-.vr .vrSearch,.vrUpload input{background:#241b15;color:var(--ink);border:1px solid #6b4e33;border-radius:8px;padding:9px;width:100%}
-.vrUpload{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.vr .vrSearch,.vrUpload input:not([type=file]){background:#241b15;color:var(--ink);border:1px solid #6b4e33;border-radius:8px;padding:9px;width:100%}
 .vrMini{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;gap:10px;align-items:center;padding:10px;border-radius:40px;box-shadow:0 10px 30px #0009;max-width:calc(100vw - 28px)}
 .vrMini .vrDisc{width:48px;flex:none}.vrMini span{display:grid;min-width:0;max-width:140px}.vrMini span>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vrMini button{padding:6px 9px}
 @media(prefers-reduced-motion:reduce){.vrDisc{animation:none}}
@@ -35,6 +34,10 @@
 .vrPeek{position:absolute;right:0;top:4%;width:80%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#0b0a0a 0 2px,#2a2624 2.5px,#0b0a0a 3px);transition:translate .3s}
 .vrPeek i{position:absolute;inset:32%;border-radius:50%;background:#a5432f center/cover}
 .vr .vrPick:hover .vrPeek,.vrShelves .on .vrPeek{translate:9% 0}
-.vrPlate{display:grid;text-align:center;padding:5px;border-radius:4px;background:linear-gradient(#e3c48a,#b08a4c);color:#2b1a0c;overflow-wrap:anywhere}
 .vr .vrSmall{padding:3px 10px;font-size:12px;background:#2a1e16;align-self:center}
-.vrShelves ol{list-style:none;margin:0;padding:0;font-size:13px}.vrShelves li{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-top:5px;overflow-wrap:anywhere}
+.vrPlate{display:grid;text-align:center;overflow-wrap:anywhere}
+.vrShelves ol{list-style:none;margin:0;padding:0;font-size:13px}.vrShelves li{display:flex;gap:6px;align-items:center;overflow-wrap:anywhere}
+.vr .vrShelves .vrSong{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0}
+.vr .vrAdd{display:block;margin:0 auto}
+.vrUpload{display:grid;gap:10px;max-width:520px;margin:14px auto 0}.vrUpload fieldset{display:grid;gap:8px;min-width:0;border:1px solid #6b4e33;border-radius:8px}.vrUpload legend{font-size:12px;overflow-wrap:anywhere}
+.vrUpload input[type=radio]{width:auto}
