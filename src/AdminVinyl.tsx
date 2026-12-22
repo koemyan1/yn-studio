@@ -19,7 +19,7 @@ export function VinylHost() {
   const target = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => slot);
   const [tracks, setTracks] = useState<Track[]>([]), [cur, setCur] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [dur, setDur] = useState(0);
-  const [edit, setEdit] = useState(''), [vol, setVol] = useState(0.8), [q, setQ] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(false), [vol, setVol] = useState(0.8), [q, setQ] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(() => localStorage.getItem('yn-vinyl-auto') !== '0');
   const [focus, setFocus] = useState(() => localStorage.getItem('yn-vinyl-focus') === '1');
   const audio = useRef<HTMLAudioElement>(null), lock = useRef(false), onDeck = useRef('');
@@ -158,13 +158,13 @@ export function VinylHost() {
         <button className="vrPick" disabled={busy} onClick={() => choose(list[0])} aria-label={`Play ${list[0].album} by ${list[0].artist}`}>
           <span className="vrPeek"><i style={art(list[0])} /></span><span className="vrCover" style={art(list[0])}>{!list[0].cover && list[0].album}</span></button>
         <div className="vrPlate"><b>{list[0].album}</b><small>{[...new Set(list.map(t => t.artist))].join(', ')}</small></div>
-        <button className="vrSmall" onClick={() => setEdit(edit === k ? '' : k)}>{edit === k ? 'Done' : 'Edit'}</button>
-        {edit === k && <><ol>{list.map(t => <li key={t.id}><span>{t.title}</span><button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button></li>)}</ol>
+        {edit && <><ol>{list.map(t => <li key={t.id}><span>{t.title}</span><button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button></li>)}</ol>
           <button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album</button></>}
       </article>; })}
         {!albums.length && <p>{q ? 'No matches.' : 'The cabinet is empty. Add your first record below.'}</p>}</div>
     </section>
-    <button className="vrAdd" onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add songs'}</button>
+    <div className="vrControls"><button onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add songs'}</button>
+      <button onClick={() => setEdit(!edit)}>{edit ? 'Done editing' : 'Edit'}</button></div>
     {adding && <form className="vrUpload" onSubmit={upload}>
       <label>1. Choose MP3 files<input type="file" accept=".mp3,audio/mpeg" multiple disabled={saving} onChange={e => { const picked = [...(e.target.files || [])].map(file => ({ id: crypto.randomUUID(), file, title: '', artist: '', album: '', cover: null })); setRows(r => [...r, ...picked]); e.target.value = ''; }} /></label>
       {rows.length > 0 && <>
