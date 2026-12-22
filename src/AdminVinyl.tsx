@@ -19,6 +19,7 @@ export function VinylHost() {
   const [tracks, setTracks] = useState<Track[]>([]), [cur, setCur] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [dur, setDur] = useState(0);
   const [vol, setVol] = useState(0.8), [q, setQ] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(() => localStorage.getItem('yn-vinyl-auto') !== '0');
   const audio = useRef<HTMLAudioElement>(null), lock = useRef(false), onDeck = useRef('');
   const x = useMotionValue(3), y = useMotionValue(16), scale = useMotionValue(1), z = useMotionValue(1), arm = useMotionValue(0), lift = useMotionValue(0);
   const left = useTransform(x, v => v + '%'), top = useTransform(y, v => v + '%');
@@ -35,7 +36,7 @@ export function VinylHost() {
   useEffect(() => { if (audio.current) audio.current.volume = vol; }, [vol, cur]);
   useEffect(() => { if (playing && !lock.current && !drag.current && dur) animate(arm, 24 + 19 * time / dur, { duration: 0.3 }); }, [time, playing]);
 
-  const move = (v: typeof x, to: number, s = 0.6) => animate(v, to, { duration: slot && !matchMedia('(prefers-reduced-motion: reduce)').matches ? s : 0, ease: [0.45, 0, 0.2, 1] });
+  const move = async (v: typeof x, to: number, s = 0.6): Promise<unknown> => document.hidden ? v.set(to) : animate(v, to, { duration: slot && !matchMedia('(prefers-reduced-motion: reduce)').matches ? s : 0, ease: [0.45, 0, 0.2, 1] });
   const needleUp = async () => { audio.current!.pause(); await move(lift, 1, 0.25); await move(arm, 0, 0.7); };
   const needleDown = async () => {
     const a = audio.current!;
@@ -140,6 +141,7 @@ export function VinylHost() {
       {controls}
       <label>{clock(time)}<input type="range" min={0} max={dur || 1} value={time} onChange={e => { audio.current!.currentTime = +e.target.value; }} aria-label="Song progress" />{clock(dur)}</label>
       <label>Volume<input type="range" min={0} max={1} step={0.01} value={vol} onChange={e => setVol(+e.target.value)} /></label>
+      <label><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('yn-vinyl-auto', e.target.checked ? '1' : '0'); }} />Autoplay all songs</label>
       {msg && <p role="status">{msg}</p>}</div>
     <input className="vrSearch" placeholder="Search albums, artists or songs" value={q} onChange={e => setQ(e.target.value)} />
     <div className="vrCrate">{albums.map(list => <article key={key(list[0])}>
@@ -158,7 +160,7 @@ export function VinylHost() {
   </div>;
 
   return <>
-    <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onEnded={() => step(1)} />
+    <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onEnded={() => auto ? step(1) : run(async () => { await needleUp(); audio.current!.currentTime = 0; await move(lift, 0, 0.2); })} />
     {target && createPortal(room, target)}
     {admin && !target && cur && path !== '/admin/vinyl' && <div className="vrMini">
       <Link to="/admin/vinyl" className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }} aria-label="Open record room"><i style={art(cur)} /></Link>
