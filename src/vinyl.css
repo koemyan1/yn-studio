@@ -1,0 +1,33 @@
+.vr,.vrMini{--ink:#f3e6cf;--amber:#e0a04a;color:var(--ink);background:#17110e;font-family:Georgia,serif}
+.vr{padding:clamp(10px,2vw,28px);border-radius:18px;background:radial-gradient(90% 60% at 70% 0,#5a3a1c80,transparent 70%),#17110e}
+.vr button,.vrMini button{font:inherit;color:inherit;background:#33261d;border:1px solid #6b4e33;border-radius:8px;padding:8px 14px;cursor:pointer;min-height:0;width:auto;box-shadow:none}
+.vr button:disabled,.vrMini button:disabled{opacity:.5}
+.vrStage{position:relative;aspect-ratio:2;max-width:1000px;margin:auto}
+.vrDeck{position:absolute;left:44%;right:0;top:4%;bottom:4%;border-radius:14px;box-shadow:0 24px 40px #000a,inset 0 2px 1px #fff3,inset 0 -8px 12px #0007;background:repeating-linear-gradient(92deg,#0000 0 9px,#2a120540 10px 12px,#0000 13px 23px),repeating-linear-gradient(88deg,#8a4f26,#6b3817 37px,#985a2c 61px)}
+.vrPlatter{position:absolute;left:49%;top:14%;width:36%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ddd 0 1.2%,#211b18 2% 66%,#99907f 68%,#3a332e 71%);box-shadow:0 8px 16px #0009}
+.vr .vrRecord{position:absolute;width:34%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
+.vr .vrRecord:disabled{opacity:1}
+.vrDisc{display:block;position:relative;width:100%;aspect-ratio:1;border-radius:50%;animation:vrSpin 1.8s linear infinite;background:radial-gradient(circle,#0000 0 67%,#000 68% 69%,#0000 70%),repeating-radial-gradient(circle,#0b0a0a 0 2px,#221f1e 2.5px,#0b0a0a 3px)}
+.vrDisc i{position:absolute;inset:32%;border-radius:50%;background:#a5432f center/cover}
+.vrDisc::after{content:"";position:absolute;inset:48%;border-radius:50%;background:#ddd}
+.vrRecord::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(#0000,#ffdca026 40deg,#0000 80deg 180deg,#ffdca01c 220deg,#0000 260deg)}
+@keyframes vrSpin{to{rotate:360deg}}
+.vrSleeve,.vr .vrCover{aspect-ratio:1;background:#8b5a36 center/cover;display:grid;place-items:center;text-align:center;border-radius:3px;box-shadow:inset 0 0 0 1px #fff2,inset -14px 0 14px -10px #0008,6px 10px 18px #0008}
+.vrSleeve{position:absolute;left:3%;top:16%;width:34%;z-index:2}
+.vrArm{position:absolute;left:87%;top:18%;width:6%;height:58%;z-index:4;transform-origin:50% 3%;cursor:pointer}
+.vrArm svg{width:100%;height:100%;overflow:visible}
+.vrNow{text-align:center}.vrNow h2{margin:12px 0 0;color:var(--ink)}
+.vrControls{display:flex;gap:8px;justify-content:center}
+.vr label{display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 0}
+.vr input[type=range]{accent-color:var(--amber);width:min(420px,60%)}
+.vr .vrSearch,.vrUpload input{background:#241b15;color:var(--ink);border:1px solid #6b4e33;border-radius:8px;padding:9px;width:100%}
+.vrCrate{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px;margin:18px 0}
+.vrCrate article{display:flex;flex-direction:column;gap:5px}.vr .vrCover{width:100%;transition:translate .2s,rotate .2s}.vr .vrCover:hover{translate:0 -6px;rotate:-1.5deg}
+.vrCrate ol{margin:0;padding:0;list-style:none}.vrCrate li button{width:100%;text-align:left;background:none;border:0;padding:4px 0}.vrCrate li button.on{color:var(--amber)}
+.vrUpload{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.vrMini{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;gap:10px;align-items:center;padding:10px;border-radius:40px;box-shadow:0 10px 30px #0009;max-width:calc(100vw - 28px)}
+.vrMini .vrDisc{width:48px;flex:none}.vrMini span{display:grid;min-width:0;max-width:140px}.vrMini span>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vrMini button{padding:6px 9px}
+@media(prefers-reduced-motion:reduce){.vrDisc{animation:none}}
+.vrArm{touch-action:none;cursor:grab}.vrArm::before{content:"";position:absolute;inset:0 -60%}
+.vrCrate li{display:flex;gap:4px;align-items:center}.vrCrate li button:first-child{flex:1;min-width:0}
+.vr .vrCrate .vrSmall{flex:none;width:auto;padding:3px 8px;font-size:12px;background:#241b15;border:1px solid #6b4e33;text-align:center}

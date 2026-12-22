@@ -89,10 +89,11 @@ function Rail({ title, rows, Card, className = '' }: { title: string; rows: any[
   );
 }
 
+let rvMem: any[] = [];
 export function RecentlyViewed({ prep, excludeId }: { Card?: CardComp; prep?: Prep; excludeId?: string }) {
   useLang();
   const [ids, setIds] = useState<string[]>(getRecentIds);
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<any[]>(() => (excludeId ? [] : rvMem));
   useEffect(() => {
     const f = () => setIds(getRecentIds());
     window.addEventListener(RV_EVT, f);
@@ -108,7 +109,7 @@ export function RecentlyViewed({ prep, excludeId }: { Card?: CardComp; prep?: Pr
       let list: any[] = (data || []).filter((x: any) => !x.store_page);
       if (prep && list.length) list = await prep(list).catch(() => list);
       const by = new Map(list.map((x: any) => [x.id, x]));
-      if (live) setRows(want.map(i => by.get(i)).filter(Boolean));
+      if (live) { const next = want.map(i => by.get(i)).filter(Boolean); if (!excludeId) rvMem = next; setRows(next); }
     })().catch(() => { /* offline: keep what we have */ });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,7 +120,7 @@ export function RecentlyViewed({ prep, excludeId }: { Card?: CardComp; prep?: Pr
     <section className="rvTrail" aria-label={title}>
       <div className="rvHead">
         <h2>{title}</h2>
-        <button type="button" className="rvClear" onClick={() => { clearRecent(); setIds([]); setRows([]); }}>{tr('Clear', 'សម្អាត')}</button>
+        <button type="button" className="rvClear" onClick={() => { clearRecent(); rvMem = []; setIds([]); setRows([]); }}>{tr('Clear', 'សម្អាត')}</button>
       </div>
       <ol className="rvList">
         {rows.map((x, i) => {
