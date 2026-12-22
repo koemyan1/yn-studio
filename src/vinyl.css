@@ -21,13 +21,20 @@
 .vr label{display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 0}
 .vr input[type=range]{accent-color:var(--amber);width:min(420px,60%)}
 .vr .vrSearch,.vrUpload input{background:#241b15;color:var(--ink);border:1px solid #6b4e33;border-radius:8px;padding:9px;width:100%}
-.vrCrate{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px;margin:18px 0}
-.vrCrate article{display:flex;flex-direction:column;gap:5px}.vr .vrCover{width:100%;transition:translate .2s,rotate .2s}.vr .vrCover:hover{translate:0 -6px;rotate:-1.5deg}
-.vrCrate ol{margin:0;padding:0;list-style:none}.vrCrate li button{width:100%;text-align:left;background:none;border:0;padding:4px 0}.vrCrate li button.on{color:var(--amber)}
 .vrUpload{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .vrMini{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;gap:10px;align-items:center;padding:10px;border-radius:40px;box-shadow:0 10px 30px #0009;max-width:calc(100vw - 28px)}
 .vrMini .vrDisc{width:48px;flex:none}.vrMini span{display:grid;min-width:0;max-width:140px}.vrMini span>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vrMini button{padding:6px 9px}
 @media(prefers-reduced-motion:reduce){.vrDisc{animation:none}}
 .vrArm{touch-action:none;cursor:grab}.vrArm::before{content:"";position:absolute;inset:0 -60%}
-.vrCrate li{display:flex;gap:4px;align-items:center}.vrCrate li button:first-child{flex:1;min-width:0}
-.vr .vrCrate .vrSmall{flex:none;width:auto;padding:3px 8px;font-size:12px;background:#241b15;border:1px solid #6b4e33;text-align:center}
+.vrCabinet{margin:20px 0;padding:14px;border-radius:14px;background:repeating-linear-gradient(91deg,#0000 0 11px,#1b0b0340 12px 14px),linear-gradient(#7a4421,#4d2812);box-shadow:inset 0 2px 1px #fff3,0 16px 30px #0009}
+.vrShelves{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.vrShelves article{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 12px 10px;border-radius:6px;background:radial-gradient(100% 70% at 50% 0,#e0a04a33,#0000),#120c09;box-shadow:inset 0 8px 18px #000c,0 5px 0 #9a6033}
+.vrShelves article.on{background:radial-gradient(100% 80% at 50% 0,#ffc46a88,#0000),#1d120b}
+.vr .vrPick{position:relative;display:block;width:100%;padding:0 14% 0 0;border:0;background:none}
+.vrPick .vrCover{position:relative;display:grid;width:100%}
+.vrPeek{position:absolute;right:0;top:4%;width:80%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#0b0a0a 0 2px,#2a2624 2.5px,#0b0a0a 3px);transition:translate .3s}
+.vrPeek i{position:absolute;inset:32%;border-radius:50%;background:#a5432f center/cover}
+.vr .vrPick:hover .vrPeek,.vrShelves .on .vrPeek{translate:9% 0}
+.vrPlate{display:grid;text-align:center;padding:5px;border-radius:4px;background:linear-gradient(#e3c48a,#b08a4c);color:#2b1a0c;overflow-wrap:anywhere}
+.vr .vrSmall{padding:3px 10px;font-size:12px;background:#2a1e16;align-self:center}
+.vrShelves ol{list-style:none;margin:0;padding:0;font-size:13px}.vrShelves li{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-top:5px;overflow-wrap:anywhere}
