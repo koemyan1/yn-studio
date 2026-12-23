@@ -263,7 +263,12 @@ export function VinylHost() {
   </div>;
 
   return <>
-    <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onEnded={() => auto || all ? step(1) : run(async () => { await needleUp(); audio.current!.currentTime = 0; await move(lift, 0, 0.2); })} />
+    <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onError={e => { if (e.currentTarget.getAttribute('src')) setMsg(`This song could not load (error ${e.currentTarget.error?.code}).`); }} onEnded={e => {
+      const a = e.currentTarget, p = a.played; let heard = 0; for (let i = 0; i < p.length; i++) heard += p.end(i) - p.start(i);
+      const broken = heard < 0.5 || a.duration < 5; // never really played: stop here instead of running through the whole cabinet
+      if (broken) setMsg(`This song stopped right away (length ${Math.round(a.duration || 0)}s). Its MP3 may be damaged.`);
+      if (!broken && (auto || all)) step(1); else run(async () => { await needleUp(); a.currentTime = 0; await move(lift, 0, 0.2); });
+    }} />
     {target && createPortal(room, focus ? document.body : target)}
     {admin && !target && cur && path !== '/admin/vinyl' && <div className="vrMini">
       <Link to="/admin/vinyl" className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }} aria-label="Open record room"><i style={art(cur)} /></Link>
