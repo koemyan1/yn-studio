@@ -1,0 +1,5 @@
+/* Calm admin: no decorative motion. The vinyl player, loading spinners and scanner keep theirs. */
+html.yn-admin-page *:not(.vr, .vr *, .vrMini, .vrMini *, [class*="spin"], [class*="Spin"], [class*="load"], [class*="Load"], [class*="skel"], [class*="scan"], .xmSnow i),
+html.yn-admin-page *:not(.vr, .vr *, .vrMini, .vrMini *, [class*="spin"], [class*="Spin"], [class*="load"], [class*="Load"], [class*="skel"], [class*="scan"], .xmSnow i)::before,
+html.yn-admin-page *:not(.vr, .vr *, .vrMini, .vrMini *, [class*="spin"], [class*="Spin"], [class*="load"], [class*="Load"], [class*="skel"], [class*="scan"], .xmSnow i)::after{animation:none!important;transition:none!important}
+html.yn-admin-page .mvRipple,html.yn-admin-page .mvProgress{display:none!important}

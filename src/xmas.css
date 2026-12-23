@@ -1,0 +1,14 @@
+html.yn-xmas{background:linear-gradient(#0a1550,#2b4f9e 60%,#0a1550) fixed}
+html.yn-xmas body{background:transparent}
+.xmScene{position:absolute;top:0;left:0;width:100%;height:min(53vw,300px);z-index:-1;pointer-events:none}
+html.yn-xmas main{background:color-mix(in srgb,var(--card,#fff) 92%,transparent);border-radius:20px}
+html.yn-xmas main.shop{margin-top:min(40vw,230px)}
+.xmSnow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1500}
+.xmSnow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 4px #9ec2ff;opacity:.85;animation:xmFall linear infinite}
+@keyframes xmFall{to{transform:translate(30px,105vh)}}
+html.yn-xmas .product{position:relative}
+html.yn-xmas .product::before{content:"";position:absolute;left:0;right:0;top:-3px;height:20px;z-index:3;pointer-events:none;filter:drop-shadow(0 2px 2px #5b7bc066);background:radial-gradient(circle at 50% 0,#fff 11px,#0000 12px) 0 0/26px 20px repeat-x,radial-gradient(circle at 50% 0,#fff 8px,#0000 9px) 13px 0/34px 20px repeat-x,linear-gradient(#fff 6px,#0000 6px)}
+@media(prefers-reduced-motion:reduce){.xmSnow{display:none}}
+html.yn-xmas body.yn-admin-page,html.yn-xmas .admin{background:transparent!important}
+html.yn-xmas .admin main{margin:90px 8px 8px;background:#f7faffee}
+html.yn-xmas .admin.admin-dark main{background:#0f1530f0}

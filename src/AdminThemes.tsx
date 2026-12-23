@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Copy, Eye, EyeOff, Layers, MapPin, Moon, Palette, Pencil, Plus, Search, Sun, Tags, Trash2, Wand2 } from 'lucide-react';
 import { supabase } from './supabase';
 import { DEFAULT_TOKENS, blankTheme, darkTokens, normalizeTheme } from './secretTheme';
+import { XmasAdmin } from './Xmas';
 const DEFAULT_CODE = '__default_look__';
 
 type Shell = React.ComponentType<{ title: string; children: React.ReactNode }>;
@@ -152,6 +153,7 @@ export default function AdminThemes({ Shell }: { Shell: Shell }) {
   return (
     <Shell title="Themes">
       <div className="thPage">
+        <XmasAdmin />
         <section className="panel" style={{ marginBottom: 14 }}>
           <span className="eyebrow">EVERYONE · NO SECRET CODE NEEDED</span>
           <h2>Default look</h2>

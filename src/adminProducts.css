@@ -1,0 +1,11 @@
+.apg{--c:var(--card,#fff);display:grid;gap:12px}.admin-dark .apg{--c:#171d33}
+.apgBar{display:flex;gap:10px;flex-wrap:wrap}.apgBar input{flex:1;min-width:160px;margin:0}
+.apgTabs{display:flex;gap:6px;flex-wrap:wrap}.apg .apgTabs button{width:auto;padding:6px 14px;border-radius:99px;border:1px solid #8884;background:transparent;color:inherit;box-shadow:none}.apg .apgTabs button.on{background:#b3202e;border-color:#b3202e;color:#fff}
+.apgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.apgGrid article{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px;border-radius:16px;background:var(--c);border:1px solid #8883}
+.apgPic{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#8882}.apgPic img{width:100%;height:100%;object-fit:cover}
+.apgChip{position:absolute;left:6px;bottom:6px;padding:2px 9px;border-radius:99px;font-size:11px;background:#555;color:#fff}.apgChip.live{background:#14663d}
+.apgName{overflow-wrap:anywhere;line-height:1.3}
+.apgActions{display:flex;gap:6px;margin-top:auto}.apg .apgActions>*{display:flex;align-items:center;justify-content:center;gap:5px;min-width:36px;width:auto;margin:0;padding:8px;border-radius:9px;border:1px solid #8884;background:transparent;color:inherit;box-shadow:none}
+.apg .apgActions a{flex:1}.apg .apgActions .del{color:#d9364a}.apgActions svg{width:16px;height:16px}
+html.yn-xmas .apgGrid article::before{content:"";position:absolute;left:8px;right:8px;top:-4px;height:16px;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 0,#fff 9px,#0000 10px) 0 0/24px 16px repeat-x,linear-gradient(#fff 5px,#0000 5px)}

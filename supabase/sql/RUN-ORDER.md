@@ -156,3 +156,4 @@ These scripts are included in the repository but are not part of the numbered se
 
 | - | `supabase-cd-options.sql` | stated: run after `supabase-cd-service.sql` and `supabase-unified-manga-cd-cart.sql`. Adds the Case only / CD only / Both prices and redefines `yn_place_order` (the file run last wins) |
 | - | `supabase-vinyl.sql` | run once, after `yn_svc_is_admin()` exists. Admin-only table and private bucket for the Record room |
+| - | `supabase-xmas.sql` | run once. Season theme switch |
