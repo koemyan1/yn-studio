@@ -25,7 +25,7 @@ export function VinylHost() {
   const [focus, setFocus] = useState(() => localStorage.getItem('yn-vinyl-focus') === '1');
   const audio = useRef<HTMLAudioElement>(null), lock = useRef(false), onDeck = useRef('');
   const x = useMotionValue(3), y = useMotionValue(16), scale = useMotionValue(1), z = useMotionValue(1), arm = useMotionValue(0), lift = useMotionValue(0);
-  const [all, setAll] = useState(false), sy = useMotionValue(16), ss = useMotionValue(1), shown = useMotionValue(1);
+  const [all, setAll] = useState(false), sy = useMotionValue(16), ss = useMotionValue(1), shown = useMotionValue(1), flat = useMotionValue(1);
   const sleeveTop = useTransform(sy, v => v + '%');
   const left = useTransform(x, v => v + '%'), top = useTransform(y, v => v + '%');
 
@@ -37,7 +37,7 @@ export function VinylHost() {
     setTracks((data || []).map(t => ({ ...t, cover: signed.find(s => s.path === t.cover_path)?.signedUrl })));
   };
   useEffect(() => { if (target) load(); }, [target]);
-  useEffect(() => { if (!admin) { audio.current?.pause(); audio.current?.removeAttribute('src'); onDeck.current = ''; arm.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); shown.set(1); setAll(false); setCur(null); setTracks([]); } }, [admin]);
+  useEffect(() => { if (!admin) { audio.current?.pause(); audio.current?.removeAttribute('src'); onDeck.current = ''; arm.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); flat.set(1); shown.set(1); setAll(false); setCur(null); setTracks([]); } }, [admin]);
   useEffect(() => { if (audio.current) audio.current.volume = vol; }, [vol, cur]);
   useEffect(() => { if (playing && !lock.current && !drag.current && dur) animate(arm, 24 + 19 * time / dur, { duration: 0.3 }); }, [time, playing]);
 
@@ -61,12 +61,12 @@ export function VinylHost() {
       await Promise.all([move(scale, 1.08, 0.3), move(y, 6, 0.3)]);
       await move(x, 24, 0.9); await Promise.all([move(y, home, 0.3), move(scale, 1, 0.3)]);
       z.set(1); await move(x, 3, 0.6);
-      if (crate) { shown.set(0); await Promise.all([move(sy, 40, 0.7), move(ss, 0.8, 0.7)]); } // cover drops back into the basket
+      if (crate) { shown.set(0); await Promise.all([move(sy, 51, 0.7), move(ss, 0.9, 0.7), move(flat, 0.05, 0.7)]); } // cover drops back into the basket
     }
-    if (crate) { shown.set(0); x.set(3); y.set(home); z.set(1); sy.set(40); ss.set(0.8); }
+    if (crate) { shown.set(0); x.set(3); y.set(home); z.set(1); sy.set(51); ss.set(0.9); flat.set(0.05); }
     setCur(t); setTime(0); setDur(0); a.src = signed.data.signedUrl;
-    if (crate) { await Promise.all([move(sy, 2, 0.8), move(ss, 1, 0.8)]); shown.set(1); }
-    else { sy.set(16); ss.set(1); shown.set(1); y.set(swap ? 16 : y.get()); }
+    if (crate) { await Promise.all([move(sy, 2, 0.8), move(ss, 1, 0.8), move(flat, 1, 0.8)]); shown.set(1); }
+    else { sy.set(16); ss.set(1); flat.set(1); shown.set(1); y.set(swap ? 16 : y.get()); }
     if (swap) {
       await move(x, 24, 0.7); z.set(3);
       await Promise.all([move(scale, 1.08, 0.3), move(y, 6, 0.3)]);
@@ -94,7 +94,7 @@ export function VinylHost() {
     else run(async () => { await needleUp(); await move(lift, 0, 0.2); });
   };
 
-  const eject = () => { const a = audio.current!; a.pause(); a.removeAttribute('src'); onDeck.current = ''; arm.set(0); lift.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); shown.set(1); setAll(false); setCur(null); setTime(0); setDur(0); };
+  const eject = () => { const a = audio.current!; a.pause(); a.removeAttribute('src'); onDeck.current = ''; arm.set(0); lift.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); flat.set(1); shown.set(1); setAll(false); setCur(null); setTime(0); setDur(0); };
   const remove = (t: Track) => { if (!confirm(`Delete "${t.title}"? This cannot be undone.`)) return; run(async () => {
     const r = await supabase.from('vinyl_tracks').delete().eq('id', t.id); if (r.error) return setMsg(r.error.message);
     if (t.id === cur?.id) eject();
@@ -145,7 +145,7 @@ export function VinylHost() {
   }
 
   const playAll = () => {
-    if (all) { setAll(false); sy.set(16); ss.set(1); shown.set(1); return; }
+    if (all) { setAll(false); sy.set(16); ss.set(1); flat.set(1); shown.set(1); return; }
     if (tracks.length) { setAll(true); choose(tracks[0], true); }
   };
   const art = (t: Track | null) => t?.cover ? { backgroundImage: `url("${t.cover}")` } : undefined;
@@ -163,10 +163,8 @@ export function VinylHost() {
       <div className="vrDeck" /><div className="vrPlatter" />
       <motion.button className="vrRecord" style={{ left, top, scale, zIndex: z, opacity: shown, visibility: cur ? 'visible' : 'hidden' }} onClick={toggle} aria-label="Play or pause">
         <span className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }}><i style={art(cur)} /></span></motion.button>
-      <motion.div className="vrSleeve" style={{ ...art(cur), top: sleeveTop, scale: ss }}>{!cur?.cover && (cur?.album || 'Pick a record')}</motion.div>
-      {all && <motion.div className="vrBasket" initial={{ y: '-160%' }} animate={{ y: 0 }} transition={{ duration: 0.7 }} aria-hidden="true">
-        {[...new Map(tracks.map(t => [key(t), t])).values()].filter(t => !cur || key(t) !== key(cur)).slice(0, 6).map((t, i) => <span key={t.id} style={{ ...art(t), left: 5 + i * 11 + '%', rotate: (i % 2 ? 5 : -5) + 'deg' }} />)}
-        <i /></motion.div>}
+      <motion.div className="vrSleeve" style={{ ...art(cur), top: sleeveTop, scale: ss, scaleY: flat }}>{!cur?.cover && (cur?.album || 'Pick a record')}</motion.div>
+      {all && <motion.div className="vrBasket" initial={{ y: '-160%' }} animate={{ y: 0 }} transition={{ duration: 0.7 }} aria-hidden="true"></motion.div>}
       <motion.div className="vrArm" style={{ rotate: arm, scale: useTransform(lift, [0, 1], [1, 1.04]), filter: useTransform(lift, v => `drop-shadow(${4 + v * 12}px ${5 + v * 14}px ${3 + v * 4}px #0009)`) }} onPointerDown={armDown} onPointerMove={armMove} onPointerUp={armUp} onPointerCancel={armUp}>
         <svg viewBox="0 0 60 290"><path d="M30 8V225Q30 248 22 262" stroke="#cfc6b8" strokeWidth="7" fill="none" /><rect x="10" y="256" width="22" height="34" rx="4" fill="#2a2421" transform="rotate(14 21 273)" /><circle cx="30" cy="10" r="16" fill="#8d8375" /><circle cx="30" cy="10" r="6" fill="#e8dfd0" /></svg></motion.div>
     </div>

@@ -45,6 +45,4 @@
 .vrShelves li{justify-content:space-between;margin-top:5px}
 .vr .vrToggle{display:block;margin:0 0 10px auto}
 .vr.vrFocus{position:fixed;inset:0;z-index:2000;border-radius:0;overflow:auto;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
-.vrBasket{position:absolute;left:1%;top:60%;width:40%;height:38%;z-index:2;pointer-events:none;border-radius:10px;background:#2a1609;box-shadow:inset 0 10px 18px #000d,0 14px 24px #000a}
-.vrBasket span{position:absolute;top:8%;width:34%;aspect-ratio:1;max-height:84%;background:#8b5a36 center/cover;box-shadow:-5px 3px 8px #000b;border-radius:2px}
-.vrBasket i{position:absolute;left:0;right:0;bottom:0;height:40%;border-radius:4px 4px 10px 10px;border-top:5px solid #c58a45;background:repeating-linear-gradient(90deg,#0000 0 12px,#0006 13px 15px),repeating-linear-gradient(#9a6330 0 7px,#6e421d 8px 14px)}
+.vrBasket{position:absolute;left:2%;top:72%;width:36%;height:26%;z-index:1;pointer-events:none;border-radius:16px;border:8px solid #9a6330;outline:3px solid #5b3415;box-shadow:inset 0 0 0 3px #3a200d,inset 0 12px 18px #000d,0 14px 24px #000a;background:linear-gradient(90deg,#140b05 7%,#0000 7% 93%,#140b05 93%),repeating-linear-gradient(#d8c3a0 0 2px,#140b05 2px 6px,#8d3f2e 6px 8px,#140b05 8px 12px,#41606a 12px 14px,#140b05 14px 18px)}
