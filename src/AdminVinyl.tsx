@@ -107,6 +107,19 @@ export function VinylHost() {
     if (cur && ids.includes(cur.id)) { const next = { ...cur, ...change }; setCur(next); onDeck.current = key(next); }
     await load();
   };
+  useEffect(() => { setCur(c => c && (tracks.find(t => t.id === c.id) || c)); }, [tracks]); // show new artwork on the record at once
+  const changeCover = async (list: Track[], file?: File) => {
+    if (!file) return; setMsg('Uploading cover…');
+    const path = crypto.randomUUID() + '.' + file.name.split('.').pop();
+    const up = await supabase.storage.from('vinyl').upload(path, file, { contentType: file.type });
+    if (up.error) return setMsg('Cover upload failed: ' + up.error.message);
+    const all = tracks.filter(t => key(t) === key(list[0]));
+    const r = await supabase.from('vinyl_tracks').update({ cover_path: path }).in('id', all.map(t => t.id));
+    if (r.error) return setMsg(r.error.message);
+    const unused = [...new Set(all.map(t => t.cover_path).filter(Boolean) as string[])].filter(p => !tracks.some(t => key(t) !== key(list[0]) && t.cover_path === p));
+    if (unused.length) await supabase.storage.from('vinyl').remove(unused);
+    setMsg('Cover changed.'); await load();
+  };
   const renameAlbum = (t: Track) => { const album = prompt('Album name', t.album)?.trim(); if (album) save(tracks.filter(o => key(o) === key(t)).map(o => o.id), { album }); };
   const [adding, setAdding] = useState(false), [rows, setRows] = useState<Row[]>([]), [album, setAlbum] = useState(''), [cover, setCover] = useState<File | null>(null), [saving, setSaving] = useState(false);
   const [same, setSame] = useState(true);
@@ -184,7 +197,9 @@ export function VinylHost() {
           <span className="vrPeek"><i style={art(list[0])} /></span><span className="vrCover" style={art(list[0])}>{!list[0].cover && list[0].album}</span></button>
         <div className="vrPlate"><b>{list[0].album}</b><small>{[...new Set(list.map(t => t.artist))].join(', ')}</small></div>
         {edit && <><ol>{list.map(t => <li key={t.id}><span>{t.title}</span><button className="vrSmall" disabled={busy} onClick={() => remove(t)} aria-label={'Delete ' + t.title}>✕</button></li>)}</ol>
-          <button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album</button></>}
+          <button className="vrSmall" disabled={busy} onClick={() => renameAlbum(list[0])}>Rename album</button>
+          <label className="vrSmall vrFile">Change cover<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; changeCover(list, f); }} /></label>
+          <small role="status">{msg}</small></>}
       </article>; })}
         {!albums.length && <p>{q ? 'No matches.' : 'The cabinet is empty. Add your first record below.'}</p>}</div>
     </section>
