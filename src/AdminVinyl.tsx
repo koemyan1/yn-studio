@@ -5,7 +5,7 @@ import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import { supabase } from './supabase';
 import './vinyl.css';
 import { readSong } from './id3';
-import { ChevronDown, Disc3, ListMusic, Moon, Pause, Play, SkipBack, SkipForward, Sun, Volume2, X } from 'lucide-react';
+import { ChevronDown, Disc3, ListMusic, Moon, Pause, Play, SkipBack, SkipForward, Sun, X } from 'lucide-react';
 
 type Track = { id: string; album: string; artist: string; title: string; audio_path: string; cover_path: string | null; cover?: string };
 const key = (t: Track) => t.album;
@@ -86,6 +86,7 @@ export function VinylHost() {
   const toggle = () => { if (!cur) return step(1); run(() => playing ? needleUp() : needleDown()); };
 
   /* drag the tonearm: drop it on the record to play from that spot, or off the record to stop */
+  const turn = useRef([0, 0]); // last pointer position on the volume knob
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const armDown = (e: React.PointerEvent<HTMLDivElement>) => { if (!cur || lock.current) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, moved: false }; };
   const armMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -184,7 +185,13 @@ export function VinylHost() {
       <div className="vrHeaderActions"><button onClick={() => setAmbient(v => !v)} aria-pressed={ambient}>{ambient ? <Sun /> : <Moon />}<span>{ambient ? 'Exit ambient' : 'Ambient mode'}</span></button><button className="vrSmall" onClick={() => { setFocus(!focus); localStorage.setItem('yn-vinyl-focus', focus ? '0' : '1'); }}>{focus ? 'Show everything' : 'Player only'}</button></div>
     </header>
     <div className="vrStage">
-      <div className="vrDeck" /><div className="vrPlatter" />
+      <div className="vrDeck" /><div className="vrPlatter" /><div className="vrPivot" />
+      <button className={`vrStart${playing ? ' on' : ''}`} onClick={toggle} disabled={busy} aria-label="Start or stop">{playing ? <Pause /> : <Play />}</button>
+      <div className="vrVol" role="slider" tabIndex={0} aria-label="Volume" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(vol * 100)}
+        onKeyDown={e => { const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -0.05 : 0; if (d) { e.preventDefault(); setVol(v => Math.max(0, Math.min(1, v + d))); } }}
+        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); turn.current = [e.clientX, e.clientY]; }}
+        onPointerMove={e => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const [px, py] = turn.current; turn.current = [e.clientX, e.clientY]; setVol(v => Math.max(0, Math.min(1, v + (e.clientX - px + py - e.clientY) / 160))); }}>
+        <i style={{ rotate: `${-135 + vol * 270}deg` }} /><small>VOL {Math.round(vol * 100)}</small></div>
       <motion.button className="vrRecord" style={{ left, top, scale, zIndex: z, opacity: shown, visibility: cur ? 'visible' : 'hidden' }} onClick={toggle} aria-label="Play or pause">
         <span className={`vrDisc${dur > 0 && dur - time <= 12 ? ' vrEnding' : ''}`} style={{ animationPlayState: playing ? 'running' : 'paused' }}><i style={art(cur)} /></span></motion.button>
       <motion.div className="vrSleeve" style={{ ...art(cur), top: sleeveTop, scale: ss, scaleY: flat }}>{!cur?.cover && (cur?.album || 'Pick a record')}</motion.div>
@@ -192,7 +199,11 @@ export function VinylHost() {
         {[...new Map(tracks.map(t => [key(t), t])).values()].filter(t => !cur || key(t) !== key(cur)).slice(0, 6).map((t, i) => <span key={t.id} style={{ ...art(t), left: 5 + i * 11 + '%', rotate: (i % 2 ? 5 : -5) + 'deg' }} />)}
         <i /></motion.div>}
       <motion.div className="vrArm" style={{ rotate: arm, scale: useTransform(lift, [0, 1], [1, 1.04]), filter: useTransform(lift, v => `drop-shadow(${4 + v * 12}px ${5 + v * 14}px ${3 + v * 4}px #0009)`) }} onPointerDown={armDown} onPointerMove={armMove} onPointerUp={armUp} onPointerCancel={armUp}>
-        <svg viewBox="0 0 60 290"><path d="M30 8V225Q30 248 22 262" stroke="#cfc6b8" strokeWidth="7" fill="none" /><rect x="10" y="256" width="22" height="34" rx="4" fill="#2a2421" transform="rotate(14 21 273)" /><circle cx="30" cy="10" r="16" fill="#8d8375" /><circle cx="30" cy="10" r="6" fill="#e8dfd0" /></svg></motion.div>
+        <svg viewBox="0 0 60 290"><defs><linearGradient id="vrChrome"><stop offset="0" stopColor="#6d6d70" /><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor="#85858a" /></linearGradient></defs>
+          <rect x="17" y="-34" width="26" height="28" rx="5" fill="url(#vrChrome)" /><rect x="26" y="-8" width="8" height="14" fill="#999" />
+          <path d="M30 10V150C30 188 17 198 18 228L21 260" stroke="url(#vrChrome)" strokeWidth="6" fill="none" />
+          <g transform="rotate(14 21 273)"><rect x="11" y="254" width="20" height="34" rx="4" fill="#1c1a19" /><rect x="29" y="262" width="11" height="3" rx="1.5" fill="#ccc" /><rect x="19" y="286" width="4" height="7" fill="#d8b36a" /></g>
+          <circle cx="30" cy="10" r="12" fill="url(#vrChrome)" /><circle cx="30" cy="10" r="5" fill="#2b2b2d" /></svg></motion.div>
     </div>
     <div className="vrNow"><h2>{cur?.album || 'Nothing on the platter'}</h2><p>{cur?.artist || 'Choose a record below.'}</p>
       {controls}
@@ -202,7 +213,6 @@ export function VinylHost() {
         <button className="vrTextControl" onClick={playAll} disabled={busy || !tracks.length}>{all ? 'Stop play all' : 'Play all'}</button>
         <label className="vrAuto"><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('yn-vinyl-auto', e.target.checked ? '1' : '0'); }} /> Autoplay</label>
       </div>
-      <div className="vrVolumeRow"><Volume2 /><span>Volume</span><button className="vrKnob" aria-label="Rotate to adjust volume" title={`Volume ${Math.round(vol * 100)}%`} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); (e.currentTarget as any).dataset.y = String(e.clientY); }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) { const last = Number((e.currentTarget as any).dataset.y || e.clientY); setVol(v => Math.max(0, Math.min(1, v + (last - e.clientY) / 180))); (e.currentTarget as any).dataset.y = String(e.clientY); } }}><i style={{ transform: `rotate(${-135 + vol * 270}deg)` }} /></button><b>{Math.round(vol * 100)}%</b></div>
       {msg && <p role="status">{msg}</p>}</div>
     {!focus && !ambient && <><section className={`vrCabinet${albumOpen ? ' open' : ' closed'}`}>
       <div className="vrDrawerHead"><h3>Vinyl Library</h3><button className="vrSmall" onClick={() => setAlbumOpen(v => !v)}>{albumOpen ? 'Close drawer' : 'Open drawer'} <ChevronDown /></button></div>
@@ -230,13 +240,13 @@ export function VinylHost() {
           <label>Album artwork<input type="file" accept="image/*" onChange={e => setCover(e.target.files?.[0] || null)} /></label>
           {cover && <small>Artwork ready</small>}</>}
         {rows.map((r, i) => <fieldset key={r.id} disabled={saving}>
-          <legend>{i + 1}. {r.file.name}</legend>
+          <legend>Song {i + 1}</legend>
           <input placeholder="Song name" value={r.title} onChange={e => change(r.id, { title: e.target.value })} required />
           <input placeholder="Artist name" value={r.artist} onChange={e => change(r.id, { artist: e.target.value })} required />
           {!same && <>
             <input placeholder="Album name" value={r.album} onChange={e => change(r.id, { album: e.target.value })} required />
             <label>Artwork<input type="file" accept="image/*" onChange={e => change(r.id, { cover: e.target.files?.[0] || null })} /></label>
-            {r.cover && <small>Artwork: {r.cover.name}</small>}</>}
+            {r.cover && <small>Artwork ready</small>}</>}
           <span><button type="button" className="vrSmall" disabled={!i} onClick={() => moveUp(i)}>↑ Move up</button> <button type="button" className="vrSmall" onClick={() => setRows(list => list.filter(o => o.id !== r.id))}>Remove</button></span>
         </fieldset>)}
         <button disabled={saving}>{saving ? 'Uploading…' : `Add ${rows.length} song${rows.length > 1 ? 's' : ''}`}</button></>}

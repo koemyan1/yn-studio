@@ -1,4 +1,4 @@
-/* Reads song name, artist, album and artwork from an MP3's ID3v2 tag; falls back to "Artist - Song.mp3". */
+/* Reads song name, artist, album and artwork from an MP3's ID3v2 tag; anything missing stays empty. */
 export async function readSong(file: File) {
   const out = { title: '', artist: '', album: '', cover: null as File | null };
   try {
@@ -25,11 +25,6 @@ export async function readSong(file: File) {
         i += 10 + size;
       }
     }
-  } catch { /* unreadable tag: use the file name */ }
-  if (!out.title) {
-    const parts = file.name.replace(/\.mp3$/i, '').replace(/_/g, ' ').split(' - ');
-    if (parts.length > 1 && !out.artist) out.artist = parts[0].trim();
-    out.title = (parts.length > 1 ? parts.slice(1).join(' - ') : parts[0]).trim();
-  }
+  } catch { /* unreadable tag: the person types the details */ }
   return out;
 }
