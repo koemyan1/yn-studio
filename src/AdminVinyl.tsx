@@ -5,7 +5,7 @@ import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import { supabase } from './supabase';
 import './vinyl.css';
 import { readSong } from './id3';
-import { ChevronDown, ListMusic, Moon, Pause, Play, SkipBack, SkipForward, Sun, Volume2, X } from 'lucide-react';
+import { ChevronDown, Disc3, ListMusic, Moon, Pause, Play, SkipBack, SkipForward, Sun, Volume2, X } from 'lucide-react';
 
 type Track = { id: string; album: string; artist: string; title: string; audio_path: string; cover_path: string | null; cover?: string };
 const key = (t: Track) => t.album;
