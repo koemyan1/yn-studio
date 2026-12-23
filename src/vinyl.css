@@ -49,3 +49,77 @@
 .vrBasket span{position:absolute;top:8%;width:34%;aspect-ratio:1;max-height:84%;background:#8b5a36 center/cover;box-shadow:-5px 3px 8px #000b;border-radius:2px}
 .vrBasket i{position:absolute;left:0;right:0;bottom:0;height:40%;border-radius:4px 4px 10px 10px;border-top:5px solid #c58a45;background:repeating-linear-gradient(90deg,#0000 0 12px,#0006 13px 15px),repeating-linear-gradient(#9a6330 0 7px,#6e421d 8px 14px)}
 .vr label.vrFile{margin:0;padding:6px 10px;border:1px solid #6b4e33;border-radius:8px;background:#2a1e16;cursor:pointer}
+
+
+/* Analog Room interface refresh */
+.vr{position:relative;isolation:isolate;min-height:100%;padding:clamp(12px,2vw,28px);overflow:hidden;background:radial-gradient(75% 55% at 50% 0%,#59371e70,transparent 72%),radial-gradient(55% 45% at 50% 65%,#321c1050,transparent 75%),#100c0a;color:#ead9bf}
+.vr:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.35;background:linear-gradient(110deg,#0000 20%,#e0a04a08 50%,#0000 80%)}
+.vrHeader{display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:1500px;margin:0 auto 22px;padding:4px 2px 16px;border-bottom:1px solid #9b6b3c55}
+.vrBrand{display:flex;align-items:center;gap:12px;white-space:nowrap;letter-spacing:.18em;font-size:13px}
+.vrBrandMark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #b88751;border-radius:50%;color:#d6a56c}
+.vrBrandMark svg{width:19px}.vrBrand i{font-style:normal;color:#9e866b;font-size:10px;letter-spacing:.2em;border-left:1px solid #76583c;padding-left:14px;margin-left:5px}
+.vrHeader nav{display:flex;align-items:center;gap:8px}
+.vrHeader button,.vrHeaderActions button,.vrTextControl,.vrQueueHead button,.vrQueueActions button,.vrQueueFoot button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;background:transparent;color:#c8b69d;padding:9px 13px;border-radius:999px;font-size:12px;cursor:pointer}
+.vrHeader nav button.vrNavActive{color:#f2c58d;border-color:#a8794655;background:#a8794618;box-shadow:0 0 20px #d18a3b18}
+.vrHeaderActions{display:flex;align-items:center;gap:8px}.vrHeaderActions svg{width:15px;height:15px}.vrHeaderActions button:first-child{border-color:#9b6b3c66;background:#21170f}
+.vrStage{max-width:1100px;aspect-ratio:2;margin:0 auto 12px}
+.vrDeck{left:44%;right:0;top:4%;bottom:4%;border:1px solid #d49a5b88;border-radius:18px;background:repeating-linear-gradient(92deg,#0000 0 8px,#2a120540 9px 11px,#0000 12px 21px),linear-gradient(115deg,#9c5e2e,#603718 48%,#a66a38);box-shadow:0 30px 55px #000b,inset 0 2px 2px #ffe0a333,inset 0 -10px 18px #0009}
+.vrPlatter{left:49%;top:14%;width:36%;background:radial-gradient(circle,#ddd 0 1.2%,#211b18 2% 66%,#c1a57c 67%,#514236 69%,#171310 72%);box-shadow:0 12px 26px #000b,0 0 0 5px #a56e3e55}
+.vr .vrRecord{width:34%;z-index:3}
+.vrDisc{box-shadow:0 8px 24px #000b,0 0 0 2px #e2bc8666}
+.vrDisc.vrEnding{animation-duration:9s!important}
+.vrSleeve{left:3%;top:16%;width:34%;border-radius:5px;box-shadow:inset 0 0 0 1px #fff3,12px 18px 28px #000b}
+.vrArm{left:87%;top:18%;width:6%;height:58%;filter:drop-shadow(4px 8px 5px #000a)}
+.vrArm svg path{stroke:#d9d0c1;stroke-width:6}
+.vrNow{max-width:920px;margin:0 auto 22px;text-align:center}
+.vrNow h2{font-size:clamp(22px,2.2vw,32px);font-weight:500;letter-spacing:.02em;margin:6px 0;color:#f0dfc7}
+.vrNow>p{margin:4px 0 16px;color:#b39c7f;font-size:14px}
+.vrTransport{align-items:center;gap:16px;margin:12px auto}
+.vrTransport button{width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;background:linear-gradient(145deg,#35261b,#1a120e);border:1px solid #9b7147aa;box-shadow:0 5px 15px #0008}
+.vrTransport svg{width:17px;height:17px}.vrTransport .vrPlay{width:58px;height:58px;border:1px solid #e3ad68;background:radial-gradient(circle,#60401f,#21150d);box-shadow:0 0 0 4px #b77a3b30,0 0 24px #d38a3d55}
+.vrTransport .vrPlay svg{width:22px;height:22px}
+.vrProgress{display:flex;align-items:center;gap:14px;max-width:680px;margin:12px auto;color:#c2ad91;font-size:12px;font-variant-numeric:tabular-nums}
+.vrProgress input{flex:1;width:auto;accent-color:#e6ad68}
+.vrLowerControls{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px auto}
+.vrTextControl{border:1px solid #8e633d66;background:#21170f}.vrTextControl svg{width:15px;height:15px}
+.vrAuto{display:inline-flex;align-items:center;gap:7px;color:#bda98d;font-size:12px}.vrAuto input{width:auto}
+.vrVolumeRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px auto;color:#bda98d;font-size:12px}
+.vrVolumeRow>svg{width:16px;height:16px}
+.vrKnob{position:relative;width:54px!important;height:54px;min-width:54px;padding:0!important;border-radius:50%!important;border:3px solid #8d6944!important;background:radial-gradient(circle at 35% 28%,#e4c99c,#9d805c 35%,#443326 72%,#1b140f 75%)!important;box-shadow:0 4px 12px #000b,inset 0 2px 3px #fff7;touch-action:none;cursor:ns-resize!important}
+.vrKnob:before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid #f2d4a277}
+.vrKnob i{position:absolute;left:50%;top:7px;width:3px;height:12px;border-radius:4px;background:#fff1cf;transform-origin:50% 20px}
+.vrVolumeRow>b{min-width:34px;text-align:left;color:#e6c18f;font-variant-numeric:tabular-nums}
+.vrCabinet{max-width:1450px;margin:18px auto;padding:16px 20px 20px;border:1px solid #9b6b3c88;border-radius:18px;background:linear-gradient(140deg,#26180fdd,#130e0bfa);box-shadow:0 18px 40px #0008,inset 0 1px #fff2}
+.vrDrawerHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.vrDrawerHead h3{margin:0;font-size:16px;font-weight:500;letter-spacing:.04em}.vrDrawerHead .vrSmall{display:flex;align-items:center;gap:6px}.vrDrawerHead svg{width:14px;height:14px}
+.vrShelves{display:flex;gap:14px;overflow-x:auto;padding:12px 3px 16px;scroll-snap-type:x mandatory}
+.vrShelves article{flex:0 0 142px;scroll-snap-align:start;padding:8px;border:1px solid #6b4e3333;border-radius:10px;background:#0e0b09}
+.vrShelves article.on{border-color:#d99a51;box-shadow:0 0 18px #d99a5133}
+.vrShelves .vrPick{padding-right:10%;}.vrShelves .vrCover{border-radius:4px;box-shadow:0 8px 15px #0009}
+.vrShelves .vrPlate{gap:4px;margin-top:8px}.vrShelves .vrPlate b{font-size:12px}.vrShelves .vrPlate small{font-size:10px;color:#a89175}
+.vrShelves .vrPlate .vrSmall{margin-top:5px;align-self:flex-start}
+.vrSearch{max-width:380px}
+.vrQueueDrawer{position:fixed;z-index:2100;right:0;top:0;bottom:0;width:min(410px,92vw);padding:24px 18px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(160deg,#26190f,#100c09 70%);border-left:1px solid #b17b45aa;box-shadow:-24px 0 60px #000b;display:flex;flex-direction:column;animation:vrDrawerIn .28s ease-out}
+.vrDrawerScrim{position:fixed;z-index:2099;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#0009;backdrop-filter:blur(3px)}
+@keyframes vrDrawerIn{from{transform:translateX(30px);opacity:0}to{transform:translateX(0);opacity:1}}
+.vrQueueHead{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid #8d623d66}
+.vrQueueHead small{color:#b98a58;letter-spacing:.18em;font-size:9px}.vrQueueHead h3{margin:5px 0 0;font-size:22px;font-weight:500}.vrQueueHead h3 span{font-size:11px;color:#a58e73;margin-left:8px}
+.vrQueueHead button{width:36px;height:36px;border:1px solid #755337}.vrQueueHead svg,.vrQueueActions svg{width:16px;height:16px}
+.vrQueueList{overflow:auto;flex:1;padding:10px 0}
+.vrQueueList article{display:flex;align-items:center;gap:8px;padding:9px 7px;border-bottom:1px solid #6d503322;border-radius:8px}
+.vrQueueList article.current{background:#b67b3a22;border:1px solid #b67b3a66}
+.vrQueueTrack{display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left;background:none;border:0;color:#e6d5bd;padding:0;cursor:pointer}
+.vrQueueArt{flex:none;width:42px;height:42px;border-radius:4px;background:#49301d center/cover;box-shadow:0 3px 8px #0008}
+.vrQueueTrack>span:last-child{display:grid;min-width:0;gap:3px}.vrQueueTrack b,.vrQueueTrack small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vrQueueTrack b{font-size:12px;font-weight:500}.vrQueueTrack small{font-size:10px;color:#a99378}
+.vrQueueActions{display:flex;gap:1px}.vrQueueActions button{width:28px;height:30px;padding:3px;color:#ad9578}.vrQueueActions button:disabled{opacity:.25}.vrQueueActions .up{transform:rotate(180deg)}
+.vrQueueFoot{display:flex;justify-content:space-between;padding-top:14px;border-top:1px solid #8d623d66}.vrQueueFoot button{border:1px solid #8d623d77}
+.vrAmbient{min-height:100vh;background:radial-gradient(60% 55% at 50% 45%,#57371966,transparent 75%),#090706}
+.vrAmbient .vrHeader nav,.vrAmbient .vrHeaderActions .vrSmall,.vrAmbient .vrNow .vrLowerControls,.vrAmbient .vrVolumeRow,.vrAmbient .vrProgress,.vrAmbient .vrCabinet{opacity:0;pointer-events:none;transition:opacity .6s}
+.vrAmbient .vrHeader{opacity:.35}.vrAmbient .vrStage{max-width:1200px;margin-top:5vh}.vrAmbient .vrNow{opacity:.75}
+.vrAmbient .vrQueueDrawer{opacity:1;pointer-events:auto}
+.vr.vrFocus .vrHeader{margin-bottom:8px}
+@media(max-width:760px){
+ .vrHeader{flex-wrap:wrap}.vrBrand{flex:1}.vrHeader nav{order:3;width:100%;justify-content:space-around}.vrHeaderActions{gap:4px}.vrHeaderActions button{padding:7px 9px}.vrHeaderActions button span{display:none}
+ .vrStage{aspect-ratio:2;max-width:100%}.vrDeck{left:44%;right:0;top:4%;bottom:4%}.vrPlatter{left:49%;top:14%;width:36%}.vr .vrRecord{width:34%}.vrSleeve{left:3%;top:16%;width:34%}.vrArm{left:87%;top:18%;width:6%;height:58%}
+ .vrNow{margin-top:0}.vrTransport{gap:10px}.vrCabinet{padding:12px}.vrShelves article{flex-basis:120px}
+}
+@media(prefers-reduced-motion:reduce){.vrQueueDrawer{animation:none}.vrAmbient *{transition:none!important}}
