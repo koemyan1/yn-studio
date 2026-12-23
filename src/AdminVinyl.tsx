@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import { supabase } from './supabase';
 import './vinyl.css';
+import { readSong } from './id3';
 
 type Track = { id: string; album: string; artist: string; title: string; audio_path: string; cover_path: string | null; cover?: string };
 const key = (t: Track) => t.album;
@@ -24,6 +25,8 @@ export function VinylHost() {
   const [focus, setFocus] = useState(() => localStorage.getItem('yn-vinyl-focus') === '1');
   const audio = useRef<HTMLAudioElement>(null), lock = useRef(false), onDeck = useRef('');
   const x = useMotionValue(3), y = useMotionValue(16), scale = useMotionValue(1), z = useMotionValue(1), arm = useMotionValue(0), lift = useMotionValue(0);
+  const [all, setAll] = useState(false), sy = useMotionValue(16), ss = useMotionValue(1), shown = useMotionValue(1);
+  const sleeveTop = useTransform(sy, v => v + '%');
   const left = useTransform(x, v => v + '%'), top = useTransform(y, v => v + '%');
 
   const load = async () => {
@@ -34,7 +37,7 @@ export function VinylHost() {
     setTracks((data || []).map(t => ({ ...t, cover: signed.find(s => s.path === t.cover_path)?.signedUrl })));
   };
   useEffect(() => { if (target) load(); }, [target]);
-  useEffect(() => { if (!admin) { audio.current?.pause(); audio.current?.removeAttribute('src'); onDeck.current = ''; arm.set(0); setCur(null); setTracks([]); } }, [admin]);
+  useEffect(() => { if (!admin) { audio.current?.pause(); audio.current?.removeAttribute('src'); onDeck.current = ''; arm.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); shown.set(1); setAll(false); setCur(null); setTracks([]); } }, [admin]);
   useEffect(() => { if (audio.current) audio.current.volume = vol; }, [vol, cur]);
   useEffect(() => { if (playing && !lock.current && !drag.current && dur) animate(arm, 24 + 19 * time / dur, { duration: 0.3 }); }, [time, playing]);
 
@@ -47,18 +50,23 @@ export function VinylHost() {
   };
   const run = async (fn: () => Promise<unknown>) => { if (lock.current) return; lock.current = true; setBusy(true); try { await fn(); } finally { lock.current = false; setBusy(false); } };
 
-  const choose = (t: Track) => run(async () => {
+  const choose = (t: Track, crate = all) => run(async () => {
     const a = audio.current!; setMsg('');
-    await needleUp(); a.load(); // inside the tap, so phones allow playback after the animation
+    a.load(); await needleUp(); // inside the tap, so phones allow playback after the animation
     const signed = await supabase.storage.from('vinyl').createSignedUrl(t.audio_path, 43200);
     if (signed.error) return setMsg(signed.error.message);
-    const swap = onDeck.current !== key(t);
+    const home = crate ? 2 : 16, swap = crate || onDeck.current !== key(t);
+    if (crate && onDeck.current) await move(sy, 2, 0.3); // line the cover up with the record
     if (swap && onDeck.current) { // old record goes home first
       await Promise.all([move(scale, 1.08, 0.3), move(y, 6, 0.3)]);
-      await move(x, 24, 0.9); await Promise.all([move(y, 16, 0.3), move(scale, 1, 0.3)]);
+      await move(x, 24, 0.9); await Promise.all([move(y, home, 0.3), move(scale, 1, 0.3)]);
       z.set(1); await move(x, 3, 0.6);
+      if (crate) { shown.set(0); await Promise.all([move(sy, 40, 0.7), move(ss, 0.8, 0.7)]); } // cover drops back into the basket
     }
+    if (crate) { shown.set(0); x.set(3); y.set(home); z.set(1); sy.set(40); ss.set(0.8); }
     setCur(t); setTime(0); setDur(0); a.src = signed.data.signedUrl;
+    if (crate) { await Promise.all([move(sy, 2, 0.8), move(ss, 1, 0.8)]); shown.set(1); }
+    else { sy.set(16); ss.set(1); shown.set(1); y.set(swap ? 16 : y.get()); }
     if (swap) {
       await move(x, 24, 0.7); z.set(3);
       await Promise.all([move(scale, 1.08, 0.3), move(y, 6, 0.3)]);
@@ -86,7 +94,7 @@ export function VinylHost() {
     else run(async () => { await needleUp(); await move(lift, 0, 0.2); });
   };
 
-  const eject = () => { const a = audio.current!; a.pause(); a.removeAttribute('src'); onDeck.current = ''; arm.set(0); lift.set(0); x.set(3); z.set(1); setCur(null); setTime(0); setDur(0); };
+  const eject = () => { const a = audio.current!; a.pause(); a.removeAttribute('src'); onDeck.current = ''; arm.set(0); lift.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); shown.set(1); setAll(false); setCur(null); setTime(0); setDur(0); };
   const remove = (t: Track) => { if (!confirm(`Delete "${t.title}"? This cannot be undone.`)) return; run(async () => {
     const r = await supabase.from('vinyl_tracks').delete().eq('id', t.id); if (r.error) return setMsg(r.error.message);
     if (t.id === cur?.id) eject();
@@ -104,6 +112,15 @@ export function VinylHost() {
   const [same, setSame] = useState(true);
   const change = (id: string, part: Partial<Row>) => setRows(r => r.map(o => o.id === id ? { ...o, ...part } : o));
   const moveUp = (i: number) => setRows(r => { const n = [...r]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; });
+  const addFiles = async (files: File[]) => {
+    setMsg('Reading song details…');
+    const picked = await Promise.all(files.map(async file => ({ id: crypto.randomUUID(), file, ...await readSong(file) })));
+    const all = [...rows, ...picked], albums = new Set(all.map(r => r.album).filter(Boolean));
+    setRows(r => [...r, ...picked]);
+    if (albums.size > 1) setSame(false);
+    else { setAlbum(a => a || [...albums][0] || ''); setCover(c => c || picked.find(r => r.cover)?.cover || null); }
+    setMsg('Check the details before adding.');
+  };
   async function upload(e: React.FormEvent) {
     e.preventDefault(); if (!rows.length) return;
     const albumOf = (r: Row) => (same ? album : r.album).trim();
@@ -127,6 +144,10 @@ export function VinylHost() {
     setSaving(false); load();
   }
 
+  const playAll = () => {
+    if (all) { setAll(false); sy.set(16); ss.set(1); shown.set(1); return; }
+    if (tracks.length) { setAll(true); choose(tracks[0], true); }
+  };
   const art = (t: Track | null) => t?.cover ? { backgroundImage: `url("${t.cover}")` } : undefined;
   const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const controls = <div className="vrControls">
@@ -140,14 +161,18 @@ export function VinylHost() {
     <button className="vrSmall vrToggle" onClick={() => { setFocus(!focus); localStorage.setItem('yn-vinyl-focus', focus ? '0' : '1'); }}>{focus ? 'Show everything' : 'Player only'}</button>
     <div className="vrStage">
       <div className="vrDeck" /><div className="vrPlatter" />
-      <motion.button className="vrRecord" style={{ left, top, scale, zIndex: z, visibility: cur ? 'visible' : 'hidden' }} onClick={toggle} aria-label="Play or pause">
+      <motion.button className="vrRecord" style={{ left, top, scale, zIndex: z, opacity: shown, visibility: cur ? 'visible' : 'hidden' }} onClick={toggle} aria-label="Play or pause">
         <span className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }}><i style={art(cur)} /></span></motion.button>
-      <div className="vrSleeve" style={art(cur)}>{!cur?.cover && (cur?.album || 'Pick a record')}</div>
+      <motion.div className="vrSleeve" style={{ ...art(cur), top: sleeveTop, scale: ss }}>{!cur?.cover && (cur?.album || 'Pick a record')}</motion.div>
+      {all && <motion.div className="vrBasket" initial={{ y: '-160%' }} animate={{ y: 0 }} transition={{ duration: 0.7 }} aria-hidden="true">
+        {[...new Map(tracks.map(t => [key(t), t])).values()].filter(t => !cur || key(t) !== key(cur)).slice(0, 6).map((t, i) => <span key={t.id} style={{ ...art(t), left: 5 + i * 11 + '%', rotate: (i % 2 ? 5 : -5) + 'deg' }} />)}
+        <i /></motion.div>}
       <motion.div className="vrArm" style={{ rotate: arm, scale: useTransform(lift, [0, 1], [1, 1.04]), filter: useTransform(lift, v => `drop-shadow(${4 + v * 12}px ${5 + v * 14}px ${3 + v * 4}px #0009)`) }} onPointerDown={armDown} onPointerMove={armMove} onPointerUp={armUp} onPointerCancel={armUp}>
         <svg viewBox="0 0 60 290"><path d="M30 8V225Q30 248 22 262" stroke="#cfc6b8" strokeWidth="7" fill="none" /><rect x="10" y="256" width="22" height="34" rx="4" fill="#2a2421" transform="rotate(14 21 273)" /><circle cx="30" cy="10" r="16" fill="#8d8375" /><circle cx="30" cy="10" r="6" fill="#e8dfd0" /></svg></motion.div>
     </div>
     <div className="vrNow"><h2>{cur?.album || 'Nothing on the platter'}</h2><p>{cur?.artist || 'Choose a record below.'}</p>
       {controls}
+      <div className="vrControls"><button onClick={playAll} disabled={busy || !tracks.length}>{all ? 'Stop play all' : 'Play all'}</button></div>
       <label>{clock(time)}<input type="range" min={0} max={dur || 1} value={time} onChange={e => { audio.current!.currentTime = +e.target.value; }} aria-label="Song progress" />{clock(dur)}</label>
       <label>Volume<input type="range" min={0} max={1} step={0.01} value={vol} onChange={e => setVol(+e.target.value)} /></label>
       <label><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('yn-vinyl-auto', e.target.checked ? '1' : '0'); }} />Autoplay all songs</label>
@@ -166,13 +191,14 @@ export function VinylHost() {
     <div className="vrControls"><button onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add songs'}</button>
       <button onClick={() => setEdit(!edit)}>{edit ? 'Done editing' : 'Edit'}</button></div>
     {adding && <form className="vrUpload" onSubmit={upload}>
-      <label>1. Choose MP3 files<input type="file" accept=".mp3,audio/mpeg" multiple disabled={saving} onChange={e => { const picked = [...(e.target.files || [])].map(file => ({ id: crypto.randomUUID(), file, title: '', artist: '', album: '', cover: null })); setRows(r => [...r, ...picked]); e.target.value = ''; }} /></label>
+      <label>1. Choose MP3 files<input type="file" accept=".mp3,audio/mpeg" multiple disabled={saving} onChange={e => { const files = [...(e.target.files || [])]; e.target.value = ''; addFiles(files); }} /></label>
       {rows.length > 0 && <>
         <label><input type="radio" name="albums" checked={same} onChange={() => setSame(true)} />Same album</label>
         <label><input type="radio" name="albums" checked={!same} onChange={() => setSame(false)} />Different albums</label>
         {same && <>
           <input placeholder="Album name" value={album} onChange={e => setAlbum(e.target.value)} required />
-          <label>Album artwork<input type="file" accept="image/*" onChange={e => setCover(e.target.files?.[0] || null)} /></label></>}
+          <label>Album artwork<input type="file" accept="image/*" onChange={e => setCover(e.target.files?.[0] || null)} /></label>
+          {cover && <small>Artwork ready</small>}</>}
         {rows.map((r, i) => <fieldset key={r.id} disabled={saving}>
           <legend>{i + 1}. {r.file.name}</legend>
           <input placeholder="Song name" value={r.title} onChange={e => change(r.id, { title: e.target.value })} required />
@@ -189,7 +215,7 @@ export function VinylHost() {
   </div>;
 
   return <>
-    <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onEnded={() => auto ? step(1) : run(async () => { await needleUp(); audio.current!.currentTime = 0; await move(lift, 0, 0.2); })} />
+    <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration || 0)} onEnded={() => auto || all ? step(1) : run(async () => { await needleUp(); audio.current!.currentTime = 0; await move(lift, 0, 0.2); })} />
     {target && createPortal(room, focus ? document.body : target)}
     {admin && !target && cur && path !== '/admin/vinyl' && <div className="vrMini">
       <Link to="/admin/vinyl" className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }} aria-label="Open record room"><i style={art(cur)} /></Link>
