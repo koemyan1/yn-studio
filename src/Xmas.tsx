@@ -73,7 +73,6 @@ export function XmasLayer() {
   return <>
     <div className="xmSky" aria-hidden="true">
       {Array.from({ length: 130 }, (_, i) => <i key={i} className="xmStar" style={{ left: (i * 61.8) % 100 + '%', top: (i * 37.7) % 100 + '%', width: 1 + (i % 9 === 0 ? 3 : i % 3), height: 1 + (i % 9 === 0 ? 3 : i % 3), animationDelay: (i % 11) * 0.3 + 's' }} />)}
-      <div className="xmMoon"><b /><b /><b /><b /></div>
     <div className="xmSleigh" aria-hidden="true"><svg viewBox="0 0 270 70">
       {[0, 1, 2].map(i => <g key={i} transform={`translate(${108 + i * 52} ${18 - i * 6})`}><path d={deer} fill="#2a1a3a" />{i === 2 && <circle className="xmGlow" cx="44" cy="17" r="3.5" fill="#ff3b30" />}</g>)}
       <path d="M58 46L240 20" stroke="#ffd36b" strokeWidth="1.5" fill="none" />
