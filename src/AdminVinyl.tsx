@@ -40,7 +40,18 @@ export function VinylHost() {
     setTracks((data || []).map(t => ({ ...t, cover: signed.find(s => s.path === t.cover_path)?.signedUrl })));
   };
   useEffect(() => { if (target) load(); }, [target]);
-  useEffect(() => { if (!admin) { audio.current?.pause(); audio.current?.removeAttribute('src'); onDeck.current = ''; arm.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); flat.set(1); shown.set(1); setAll(false); setCur(null); setTracks([]); } }, [admin]);
+  // Music keeps playing on the customer side, but only for the admin login that started it.
+  const owner = useRef<string | null>(null);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const id = session?.user.id ?? null;
+      if (owner.current && owner.current !== id) { // signed out, or switched to a customer account
+        audio.current?.pause(); audio.current?.removeAttribute('src'); onDeck.current = ''; arm.set(0); x.set(3); y.set(16); z.set(1); sy.set(16); ss.set(1); flat.set(1); shown.set(1); setAll(false); setCur(null); setTracks([]);
+      }
+      owner.current = id;
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
   useEffect(() => { if (audio.current) audio.current.volume = vol; }, [vol, cur]);
   useEffect(() => { if (playing && !lock.current && !drag.current && dur) animate(arm, 24 + 19 * time / dur, { duration: 0.3 }); }, [time, playing]);
 
@@ -270,7 +281,7 @@ export function VinylHost() {
       if (!broken && (auto || all)) step(1); else run(async () => { await needleUp(); a.currentTime = 0; await move(lift, 0, 0.2); });
     }} />
     {target && createPortal(room, focus ? document.body : target)}
-    {admin && !target && cur && path !== '/admin/vinyl' && <div className="vrMini">
+    {!target && cur && path !== '/admin/vinyl' && <div className={admin ? 'vrMini' : 'vrMini vrShop'}>
       <Link to="/admin/vinyl" className="vrDisc" style={{ animationPlayState: playing ? 'running' : 'paused' }} aria-label="Open record room"><i style={art(cur)} /></Link>
       <span><b>{cur.album}</b><small>{cur.artist}</small></span>{controls}</div>}
   </>;

@@ -140,3 +140,4 @@
 .vrVol i::after{content:"";position:absolute;left:calc(50% - 2px);top:6%;width:4px;height:32%;border-radius:2px;background:#d9531e}
 .vrVol small{position:absolute;bottom:100%;left:50%;translate:-50% -3px;white-space:nowrap;font:9px sans-serif;letter-spacing:.1em;color:#f3e6cf;text-shadow:0 1px 2px #000}
 .vrUpload input[type=file]{color:transparent;max-width:130px}
+.vrMini.vrShop{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
