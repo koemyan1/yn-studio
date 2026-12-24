@@ -1,14 +1,27 @@
-html.yn-xmas{background:linear-gradient(#0a1550,#2b4f9e 60%,#0a1550) fixed}
+html.yn-xmas{background:linear-gradient(#070b2a,#132a63 45%,#1b4a6b 70%,#0a1538) fixed}
 html.yn-xmas body{background:transparent}
-.xmScene{position:absolute;top:0;left:0;width:100%;height:min(53vw,300px);z-index:-1;pointer-events:none}
-html.yn-xmas main{background:color-mix(in srgb,var(--card,#fff) 92%,transparent);border-radius:20px}
+.xmScene{position:absolute;top:0;left:0;width:100%;height:clamp(230px,54vw,360px);z-index:-2;pointer-events:none}
+.xmSleigh{position:absolute;top:34px;left:0;width:100%;height:120px;overflow:hidden;z-index:-1;pointer-events:none}
+.xmSleigh svg{position:absolute;width:clamp(170px,42vw,300px);top:30px;animation:xmFly 18s linear infinite}
+@keyframes xmFly{0%{left:-320px;translate:0 26px}40%{translate:0 -14px}70%{translate:0 8px}100%{left:100%;translate:0 -26px}}
+.xmStar{animation:xmTwinkle 2.8s ease-in-out infinite}.xmGlow{animation:xmTwinkle 1.8s ease-in-out infinite;filter:drop-shadow(0 0 4px #ffd36b)}
+@keyframes xmTwinkle{50%{opacity:.35}}
+.xmAurora{fill:none;stroke:#3df2b0;stroke-width:42;opacity:.22;filter:blur(16px);animation:xmAurora 9s ease-in-out infinite alternate}
+@keyframes xmAurora{to{stroke:#a77bff;transform:translateY(18px)}}
+.xmLights{position:absolute;top:env(safe-area-inset-top,0px);left:0;width:100%;display:flex;justify-content:space-around;overflow:hidden;z-index:1400;pointer-events:none;border-top:2px solid #14402f}
+.xmLights i{flex:none;width:7px;height:11px;margin-top:2px;border-radius:40% 40% 60% 60%;background:#ff4d5a;box-shadow:0 0 9px 2px currentColor;color:#ff4d5a99;animation:xmTwinkle 1.6s infinite}
+.xmLights i:nth-child(4n+2){background:#ffd36b;color:#ffd36b99;animation-delay:.4s}.xmLights i:nth-child(4n+3){background:#4ee39a;color:#4ee39a99;animation-delay:.8s}.xmLights i:nth-child(4n){background:#5ad1ff;color:#5ad1ff99;animation-delay:1.2s}
+.xmLights i:nth-child(n+13){display:none}@media(min-width:600px){.xmLights i:nth-child(n+13){display:block}}
+html.yn-xmas main{background:color-mix(in srgb,var(--card,#fff) 92%,transparent);border-radius:24px;border-top:6px solid transparent;border-image:none;box-shadow:0 -6px 0 -0px #fff,0 18px 50px #02061f80}
 html.yn-xmas main.shop{margin-top:min(40vw,230px)}
 .xmSnow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1500}
-.xmSnow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 4px #9ec2ff;opacity:.85;animation:xmFall linear infinite}
-@keyframes xmFall{to{transform:translate(30px,105vh)}}
+.xmSnow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 4px #9ec2ff;animation:xmFall linear infinite}
+@keyframes xmFall{33%{translate:14px 0}66%{translate:-12px 0}to{transform:translateY(105vh)}}
 html.yn-xmas .product{position:relative}
 html.yn-xmas .product::before{content:"";position:absolute;left:0;right:0;top:-3px;height:20px;z-index:3;pointer-events:none;filter:drop-shadow(0 2px 2px #5b7bc066);background:radial-gradient(circle at 50% 0,#fff 11px,#0000 12px) 0 0/26px 20px repeat-x,radial-gradient(circle at 50% 0,#fff 8px,#0000 9px) 13px 0/34px 20px repeat-x,linear-gradient(#fff 6px,#0000 6px)}
-@media(prefers-reduced-motion:reduce){.xmSnow{display:none}}
+@media(prefers-reduced-motion:reduce){.xmSnow,.xmSleigh{display:none}.xmStar,.xmGlow,.xmAurora,.xmLights i{animation:none}}
+html.yn-xmas .product{box-shadow:0 0 0 2px #d628392e,0 10px 24px #0a153833;border-radius:18px}
+html.yn-xmas main.shop::before{content:"";display:block;height:8px;margin:0 18px 8px;border-radius:8px;background:repeating-linear-gradient(135deg,#d62839 0 10px,#fff 10px 20px)}
 html.yn-xmas body.yn-admin-page,html.yn-xmas .admin{background:transparent!important}
 html.yn-xmas .admin main{margin:90px 8px 8px;background:#f7faffee}
 html.yn-xmas .admin.admin-dark main{background:#0f1530f0}

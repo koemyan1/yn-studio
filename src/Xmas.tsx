@@ -38,13 +38,25 @@ export function XmasLayer() {
   useEffect(() => { document.documentElement.classList.toggle('yn-xmas', on); return () => document.documentElement.classList.remove('yn-xmas'); }, [on, tick]);
   if (!on) return null;
   return <>
-    <svg className="xmScene" viewBox="0 0 564 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <circle cx="360" cy="105" r="85" fill="#fdfdf6" />
-      <path d="M0 240Q110 180 230 235T564 215V300H0Z" fill="#2b4f9e" /><path d="M0 270Q170 215 330 270T564 260V300H0Z" fill="#14296b" />
-      {[30, 62, 500, 535].map((x, i) => <path key={x} d={`M${x} ${180 + i % 2 * 25}l22 40h-12l22 38h-64l22-38h-12z`} fill="#071038" />)}
-      <g fill="#05081c"><path d="M40 150h22v22h34q18 0 22-20l10 3q-4 36-34 36H52Q34 188 40 150zM46 197h76q14 0 18-14l5 2q-5 20-24 20H46zM70 172q0-34 18-34t16 34z" />
-        {[0, 1, 2, 3].map(i => <path key={i} d={deer} transform={`translate(${170 + i * 68} ${145 - i * 30}) scale(1.15)`} />)}
-        <path d="M112 172Q260 150 400 80" stroke="#05081c" strokeWidth="2" fill="none" /></g></svg>
-    <div className="xmSnow" aria-hidden="true">{Array.from({ length: 50 }, (_, i) => <i key={i} style={{ left: (i * 37) % 100 + '%', width: 3 + i % 4 * 2, height: 3 + i % 4 * 2, animationDuration: 8 + i % 7 * 1.6 + 's', animationDelay: -(i * 1.3) % 14 + 's' }} />)}</div>
+    <svg className="xmScene" viewBox="0 0 600 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      {Array.from({ length: 36 }, (_, i) => <circle key={i} className="xmStar" cx={(i * 97) % 600} cy={(i * 53) % 170} r={i % 5 ? 1 : 1.8} fill="#fff" style={{ animationDelay: (i % 7) * 0.4 + 's' }} />)}
+      <path className="xmAurora" d="M-40 120C90 30 190 150 310 75S520 30 640 90" />
+      <circle cx="475" cy="78" r="52" fill="#fff3c4" opacity=".16" /><circle cx="475" cy="78" r="36" fill="#fff3c4" /><circle cx="490" cy="68" r="7" fill="#eadb9d" /><circle cx="462" cy="90" r="5" fill="#eadb9d" />
+      <path d="M0 230Q120 160 260 225T600 200V320H0Z" fill="#8fb2e8" /><path d="M0 262Q150 210 320 262T600 245V320H0Z" fill="#cfe0fb" />
+      {[[48, 250], [130, 268], [330, 266]].map(([x, y], i) => <g key={x} transform={`translate(${x} ${y})`}>
+        <rect x="-22" y="-28" width="44" height="34" fill={['#8c2f39', '#1f5c4a', '#7a4a2b'][i]} /><rect x="10" y="-50" width="7" height="18" fill="#4a2a20" />
+        <path d="M-30-26L0-54L30-26Z" fill="#fff" /><rect className="xmGlow" x="-15" y="-20" width="11" height="11" fill="#ffd36b" /><rect className="xmGlow" x="5" y="-20" width="11" height="11" fill="#ffd36b" /></g>)}
+      {[[12, 270, 1], [90, 262, .7], [200, 280, .9], [420, 268, 1.25], [515, 280, .8], [575, 262, 1.1]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
+        <path d="M0-78L18-48H8L26-20H13L32 8H-32L-13-20H-26L-8-48H-18Z" fill="#12463f" /><path d="M0-78L12-58Q0-52-12-58Z" fill="#fff" /><rect x="-4" y="8" width="8" height="9" fill="#4a2a20" /></g>)}
+      {[[0, 0, '#ffd36b'], [-12, -34, '#ff5a5f'], [14, -20, '#5ad1ff'], [-8, -8, '#ff5a5f']].map(([x, y, c], i) => <circle key={i} className="xmGlow" cx={420 + +x} cy={260 + +y} r="3.5" fill={c as string} />)}
+      <path d="M0 296Q160 268 330 298T600 286V320H0Z" fill="#fff" />
+    </svg>
+    <div className="xmSleigh" aria-hidden="true"><svg viewBox="0 0 270 70">
+      {[0, 1, 2].map(i => <g key={i} transform={`translate(${108 + i * 52} ${18 - i * 6})`}><path d={deer} fill="#2a1a3a" />{i === 2 && <circle className="xmGlow" cx="44" cy="17" r="3.5" fill="#ff3b30" />}</g>)}
+      <path d="M58 46L240 20" stroke="#ffd36b" strokeWidth="1.5" fill="none" />
+      <path d="M8 34h16q2 16 26 14l12-12v18q-2 8-14 8H24Q8 58 8 34Z" fill="#d62839" /><path d="M6 66h56q10 0 10-10" stroke="#ffd36b" strokeWidth="3" fill="none" />
+      <circle cx="22" cy="34" r="11" fill="#7a4a2b" /><circle cx="42" cy="31" r="10" fill="#d62839" /><circle cx="42" cy="18" r="7" fill="#f4c7a1" /><path d="M34 17q6-17 20-3z" fill="#d62839" /><circle cx="55" cy="15" r="3" fill="#fff" /><path d="M36 20q6 14 13 0z" fill="#fff" /></svg></div>
+    <div className="xmLights" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} />)}</div>
+    <div className="xmSnow" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <i key={i} style={{ left: (i * 37) % 100 + '%', width: 2 + i % 5 * 1.6, height: 2 + i % 5 * 1.6, opacity: 0.45 + (i % 5) * 0.12, animationDuration: 16 - (i % 5) * 2 + (i % 3) + 's', animationDelay: -(i * 1.3) % 17 + 's' }} />)}</div>
   </>;
 }
