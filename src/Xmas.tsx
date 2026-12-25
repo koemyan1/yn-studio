@@ -67,7 +67,7 @@ export function XmasLayer() {
     window.addEventListener(EVT, load); window.addEventListener('yn-refresh', load);
     return () => { window.removeEventListener(EVT, load); window.removeEventListener('yn-refresh', load); }; }, []);
   let off = false, own = false; try { off = !!localStorage.getItem(OFF); own = !!localStorage.getItem('yn-secret-theme-id'); } catch {}
-  const on = site && window.self === window.top && (path.startsWith('/admin') || (!off && !own));
+  const on = site && window.self === window.top && !path.startsWith('/admin') && !off && !own;
   useEffect(() => { document.documentElement.classList.toggle('yn-xmas', on); return () => document.documentElement.classList.remove('yn-xmas'); }, [on, tick]);
   if (!on) return null;
   return <>

@@ -19,7 +19,7 @@ export function VinylSlot() { return <div ref={setSlot} />; }
 export function VinylHost() {
   const path = useLocation().pathname, admin = path.startsWith('/admin');
   const target = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => slot);
-  const [tracks, setTracks] = useState<Track[]>([]), [cur, setCur] = useState<Track | null>(null);
+  const [loaded, setTracks] = useState<Track[]>([]), [rev, setRev] = useState(() => localStorage.getItem('yn-vinyl-rev') === '1'), tracks = rev ? [...loaded].reverse() : loaded, [cur, setCur] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [dur, setDur] = useState(0);
   const [edit, setEdit] = useState(false), [vol, setVol] = useState(0.8), [q, setQ] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(() => localStorage.getItem('yn-vinyl-auto') !== '0');
@@ -193,7 +193,7 @@ export function VinylHost() {
     <header className="vrHeader">
       <div className="vrBrand"><span className="vrBrandMark"><Disc3 /></span><b>YN STUDIO</b><i>ANALOG ROOM</i></div>
       <nav><button className="vrNavActive" onClick={() => setFocus(false)}>Now Playing</button><button onClick={() => setAlbumOpen(v => !v)}>Library</button><button onClick={() => setQueueOpen(v => !v)}>Queue</button></nav>
-      <div className="vrHeaderActions"><button onClick={() => setAmbient(v => !v)} aria-pressed={ambient}>{ambient ? <Sun /> : <Moon />}<span>{ambient ? 'Exit ambient' : 'Ambient mode'}</span></button><button className="vrSmall" onClick={() => { setFocus(!focus); localStorage.setItem('yn-vinyl-focus', focus ? '0' : '1'); }}>{focus ? 'Show everything' : 'Player only'}</button></div>
+      <div className="vrHeaderActions"><button aria-pressed={rev} onClick={() => { localStorage.setItem('yn-vinyl-rev', rev ? '' : '1'); setRev(!rev); setQueueIds([]); }}>⇅<span>{rev ? 'Newest first' : 'Oldest first'}</span></button><button onClick={() => setAmbient(v => !v)} aria-pressed={ambient}>{ambient ? <Sun /> : <Moon />}<span>{ambient ? 'Exit ambient' : 'Ambient mode'}</span></button><button className="vrSmall" onClick={() => { setFocus(!focus); localStorage.setItem('yn-vinyl-focus', focus ? '0' : '1'); }}>{focus ? 'Show everything' : 'Player only'}</button></div>
     </header>
     <div className="vrStage">
       <div className="vrDeck" /><div className="vrPlatter" /><div className="vrPivot" />
