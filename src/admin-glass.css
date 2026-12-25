@@ -1,0 +1,41 @@
+/* Admin, Apple-style frosted glass. Loaded last. */
+html body .admin{--a-bg:#f2f2f7;--a-card:#ffffffa6;--a-card2:#ffffffcc;--a-text:#1d1d1f;--a-mute:#6e6e73;--a-line:#ffffffcc;--a-line2:#00000018;--a-accent:#007aff;--a-accent2:#af52de;--a-soft:#007aff1a;--a-tint:#007aff14;--a-tint-ink:#0060cc;--a-btn:#007aff;--a-on:#fff;--a-shadow:0 8px 32px #1f26581a;color:var(--a-text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  background:radial-gradient(600px 500px at 10% 10%,#7ec8ff66,transparent 70%),radial-gradient(700px 600px at 95% 25%,#d7a6ff66,transparent 70%),radial-gradient(600px 500px at 45% 100%,#ffc2a666,transparent 70%),#f2f2f7 fixed}
+html body .admin.admin-dark{--a-bg:#000;--a-card:#2c2c2e99;--a-card2:#3a3a3ccc;--a-text:#f5f5f7;--a-mute:#a1a1a6;--a-line:#ffffff1c;--a-line2:#ffffff2b;--a-accent:#0a84ff;--a-soft:#0a84ff33;--a-tint:#0a84ff29;--a-tint-ink:#7cc0ff;--a-btn:#0a84ff;--a-shadow:0 12px 36px #0009;
+  background:radial-gradient(600px 500px at 10% 10%,#0a4a8a66,transparent 70%),radial-gradient(700px 600px at 95% 25%,#5a2a8066,transparent 70%),#050507 fixed}
+html body .admin::before,html body .admin::after,html body .admin main::before,html body .admin main::after{display:none}
+html body .admin main{background:transparent}
+html body .admin :is(aside,.adminTop,.agTabs,.panel,.stat,.adminOrderCard,.quickGrid>a,.welcome){background:var(--a-card);color:var(--a-text);border:1px solid var(--a-line);box-shadow:var(--a-shadow),inset 0 1px 0 #ffffff33;-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
+html body .admin :is(.panel,.stat,.adminOrderCard){border-radius:26px}
+html body .admin .adminBrand :is(b,small),html body .admin .adminNav a{color:var(--a-text)}
+html body .admin .adminNavLabel{color:var(--a-mute);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
+html body .admin .adminNavGroup{background:var(--a-tint);border-radius:18px;padding:8px;margin-bottom:10px}
+html body .admin .adminNav a{border-radius:12px}
+html body .admin .adminNav a.active{background:var(--a-btn);color:#fff}
+html body .admin .adminTop{border-radius:22px;padding:10px 16px}
+html body .admin .adminTitle h1{font-size:clamp(24px,4vw,34px);font-weight:700;letter-spacing:-.03em;color:var(--a-text)}
+html body .admin .adminTitle .eyebrow{display:none}
+html body .admin main :is(button.primary,button.secondary,a.secondary,a.button){border-radius:999px}
+html body .admin main :is(button.primary,a.button){background:var(--a-btn);color:#fff;border:0}
+html body .admin main :is(button.secondary,a.secondary){background:var(--a-card2);color:var(--a-accent);border:1px solid var(--a-line2)}
+html body .admin main :is(input:not([type=range],[type=checkbox],[type=radio],[type=color]),select,textarea){background:var(--a-card2);color:var(--a-text);border:1px solid var(--a-line2);border-radius:14px}
+/* dashboard */
+.agHero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 6px 20px}
+.agHero h2{margin:0;font-size:clamp(28px,6vw,48px);letter-spacing:-.04em;line-height:1.05}.agHero p{margin:6px 0 0;color:var(--a-mute)}
+.agBento{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+html body .admin .agBento>a{display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-height:130px;padding:18px;border-radius:28px;text-decoration:none;color:var(--a-text);background:var(--a-card);border:1px solid var(--a-line);box-shadow:var(--a-shadow);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);transition:scale .2s}
+html body .admin .agBento>a:active{scale:.97}
+.agBento svg{width:38px;height:38px;padding:9px;border-radius:12px;color:#fff;background:var(--c,#007aff)}
+.agBento strong{font-size:40px;letter-spacing:-.04em;line-height:1}.agBento span{font-weight:600}.agBento small{display:block;color:var(--a-mute);font-weight:400}
+html body .admin .agBento>a.agWide{grid-column:span 2}
+.agTabs{display:none}
+@media(min-width:1000px){html body .admin aside{margin:12px;height:calc(100vh - 24px);border-radius:28px}}
+@media(max-width:999px){
+  .agBento{grid-template-columns:repeat(2,1fr)}
+  html body .admin aside{background:var(--a-bg)}
+  html body .admin .adminMenuBtn{display:none}
+  html body .admin .adminContent{padding-bottom:100px}
+  .agTabs{display:flex;position:fixed;z-index:30;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:8px;border-radius:30px;justify-content:space-around}
+  html body .admin .agTabs :is(a,button){display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:6px 12px;border-radius:20px;font:600 11px inherit;color:var(--a-mute);text-decoration:none}
+  html body .admin .agTabs a.on{background:var(--a-soft);color:var(--a-accent)}
+}
