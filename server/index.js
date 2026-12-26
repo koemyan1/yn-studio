@@ -565,23 +565,28 @@ app.post('/api/bakong/pay/status', jsonBody, async (req, res) => {
 });
 
 // Safety net: customer opened the Orders page; re-check their recent unpaid Bakong orders.
+/** Check one customer's unpaid KHQR items with Bakong and apply the paid ones. */
+async function syncUser(userId, since) {
+  const rows = await sb(`orders?user_id=eq.${userId}&payment_method=eq.Bakong%20KHQR&payment_status=neq.paid&created_at=gte.${since}&select=${ORDER_FIELDS}&order=created_at.desc&limit=5`);
+  let updated = 0;
+  for (const o of rows || []) if (await verifyBakong(o, o.bakong_md5s)) updated++;
+  const pays = await sb(`bakong_payments?user_id=eq.${userId}&status=eq.pending&created_at=gte.${since}&select=${PAY_FIELDS}&order=created_at.desc&limit=5`);
+  for (const p of pays || []) if (await verifyBakongPayment(p)) updated++;
+  const cvs = await sb(`cv_orders?user_id=eq.${userId}&status=eq.pending&created_at=gte.${since}&select=${CV_FIELDS}&order=created_at.desc&limit=5`).catch(() => []);
+  for (const c of cvs || []) if (await verifyBakongCv(c)) updated++;
+  updated += await serviceShop.syncForUser(userId, since);   // pay-first services (supabase-service-shop.sql)
+  updated += await softwareShop.syncForUser(userId, since);  // software downloads (supabase-software-downloads.sql)
+  updated += await bookCoverShop.syncForUser(userId, since); // book covers, paid in riel (supabase-book-covers.sql)
+  return updated;
+}
+
 app.post('/api/bakong/sync', jsonBody, async (req, res) => {
   try {
     if (!bakongEnabled()) return res.json({ updated: 0 });
     if (limited(req, 120)) return res.status(429).json({ error: 'Too many requests.' });
     const user = await userFromToken(req);
     if (!user) return res.status(401).json({ error: 'Please sign in again.' });
-    const since = new Date(Date.now() - 86400000).toISOString();
-    const rows = await sb(`orders?user_id=eq.${user.id}&payment_method=eq.Bakong%20KHQR&payment_status=neq.paid&created_at=gte.${since}&select=${ORDER_FIELDS}&order=created_at.desc&limit=5`);
-    let updated = 0;
-    for (const o of rows || []) if (await verifyBakong(o, o.bakong_md5s)) updated++;
-    const pays = await sb(`bakong_payments?user_id=eq.${user.id}&status=eq.pending&created_at=gte.${since}&select=${PAY_FIELDS}&order=created_at.desc&limit=5`);
-    for (const p of pays || []) if (await verifyBakongPayment(p)) updated++;
-    const cvs = await sb(`cv_orders?user_id=eq.${user.id}&status=eq.pending&created_at=gte.${since}&select=${CV_FIELDS}&order=created_at.desc&limit=5`).catch(() => []);
-    for (const c of cvs || []) if (await verifyBakongCv(c)) updated++;
-    updated += await serviceShop.syncForUser(user.id, since);   // pay-first services (supabase-service-shop.sql)
-    updated += await softwareShop.syncForUser(user.id, since);  // software downloads (supabase-software-downloads.sql)
-    updated += await bookCoverShop.syncForUser(user.id, since); // book covers, paid in riel (supabase-book-covers.sql)
+    const updated = await syncUser(user.id, new Date(Date.now() - 86400000).toISOString());
     res.json({ updated });
   } catch (e) {
     console.error('bakong sync', e);
@@ -795,6 +800,25 @@ app.get('/api/bakong/health', shield.limiter('bakong-health', 6), async (req, re
 
 // Speed: files in /assets/ have a content hash in their name, so browsers may keep them for a year; the HTML page itself
 // is always re-checked so a new deploy shows up at once.
+/* Auto check: the server confirms payments itself, so a customer never has to come back to the site. */
+const PENDING = [
+  'orders?payment_method=eq.Bakong%20KHQR&payment_status=neq.paid', 'bakong_payments?status=eq.pending', 'cv_orders?status=eq.pending',
+  'service_orders?status=eq.awaiting_payment&payment_status=eq.unpaid', 'software_purchases?status=eq.awaiting_payment', 'book_cover_orders?status=eq.pending',
+];
+let autoBusy = false, autoTick = 0;
+async function autoCheckPayments() {
+  if (autoBusy || !bakongEnabled() || !SB.url || !SB.service) return;
+  autoBusy = true;
+  try {
+    // every 30 s: the last hour. At start and every 10 min: the last 7 days, to catch anything missed.
+    const since = new Date(Date.now() - (autoTick++ % 20 === 0 ? 7 * 86400000 : 3600000)).toISOString();
+    const users = new Set();
+    for (const q of PENDING) for (const r of (await sb(`${q}&created_at=gte.${since}&select=user_id&order=created_at.desc&limit=40`).catch(() => [])) || []) if (r.user_id) users.add(r.user_id);
+    for (const id of users) await syncUser(id, since).catch(e => console.error('bakong auto check', e?.message || e));
+  } finally { autoBusy = false; }
+}
+setInterval(() => { autoCheckPayments().catch(e => console.error('bakong auto check', e)); }, 30000);
+
 app.use(express.static(distPath, {
   index: false,
   setHeaders(res, file) {
