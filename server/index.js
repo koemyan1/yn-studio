@@ -800,6 +800,20 @@ app.get('/api/bakong/health', shield.limiter('bakong-health', 6), async (req, re
 
 // Speed: files in /assets/ have a content hash in their name, so browsers may keep them for a year; the HTML page itself
 // is always re-checked so a new deploy shows up at once.
+/* Receipt upload, used when the bank check is delayed. It only tells the admin; it never marks anything paid. */
+app.post('/api/receipt', jsonBody, async (req, res) => {
+  try {
+    const user = await userFromToken(req); if (!user) return res.status(401).json({ error: 'Please sign in again.' });
+    const { path, amount, order_id } = req.body || {};
+    if (typeof path !== 'string' || !path.startsWith(`${user.id}/khqr-`) || !/^[\w/.-]+$/.test(path) || path.includes('..')) return res.status(400).json({ error: 'Bad receipt.' });
+    const r = await fetch(`${SB.url}/storage/v1/object/sign/deposit-receipts/${path}`, { method: 'POST', headers: { apikey: SB.service, Authorization: `Bearer ${SB.service}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 30 * 86400 }) });
+    const signed = (await r.json().catch(() => ({}))).signedURL; if (!r.ok || !signed) return res.status(400).json({ error: 'Receipt was not found. Upload it again.' });
+    if (/^[0-9a-f-]{36}$/i.test(order_id || '')) await sb(`orders?id=eq.${order_id}&user_id=eq.${user.id}&payment_status=neq.paid`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ payment_receipt_url: path }) });
+    await notifyAdmin('KHQR receipt to check', `${user.email || user.id} says they paid ${String(amount || '').slice(0, 20)}${order_id ? ` for order ${String(order_id).slice(0, 8)}` : ''}. Tap to view, then check your bank app.`, `${SB.url}/storage/v1${signed}`);
+    res.json({ ok: true });
+  } catch (e) { console.error('receipt', e); res.status(500).json({ error: 'Could not send the receipt. Try again.' }); }
+});
+
 /* Auto check: the server confirms payments itself, so a customer never has to come back to the site. */
 const PENDING = [
   'orders?payment_method=eq.Bakong%20KHQR&payment_status=neq.paid', 'bakong_payments?status=eq.pending', 'cv_orders?status=eq.pending',
