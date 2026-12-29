@@ -13,3 +13,16 @@
 /* metallic edges on the drawn scenes */
 .csLayer,.pdSvg,.addedCheck{filter:contrast(1.18) saturate(1.15) drop-shadow(-1px -1px 0 #ffffffb0) drop-shadow(3px 4px 0 #171b2666)}
 button:not(.vr button):active{translate:0 2px;box-shadow:inset 0 3px 6px #0006}
+
+/* after-payment scenes: machined stage, blast doors, laser scan */
+.pdForge{position:relative;overflow:hidden;padding:14px 8px;margin:4px 0;isolation:isolate;clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 22px,100% calc(100% - 22px),calc(100% - 22px) 100%,22px 100%,0 calc(100% - 22px),0 22px);
+  background:repeating-linear-gradient(90deg,#0000 0 38px,#59627550 38px 39px,#fff 39px 40px,#0000 40px 41px),repeating-linear-gradient(0deg,#ffffff55 0 1px,#0000 1px 3px),linear-gradient(150deg,#eef1f7,#aeb6c7 55%,#dfe4ee);box-shadow:inset 0 0 0 3px #6b7387,inset 0 0 0 8px #ffffff80,inset 0 0 0 9px #0004}
+.pdForge::before{content:"";position:absolute;inset:auto 24px 3px;height:6px;background:repeating-linear-gradient(135deg,#ff8a2a 0 8px,#171b26 8px 16px)}
+.pdForge .pdSvg{filter:contrast(1.2) saturate(1.3) drop-shadow(-1px -1px 0 #fff) drop-shadow(1px 1px 0 #3a4050) drop-shadow(6px 10px 3px #171b2670)}
+.pdForge :is(.pdBoxIn,.pdsTick,.pdHop){animation-timing-function:cubic-bezier(.85,0,.15,1.25)}
+.pdForge .pdPulse{stroke:#ff8a2a;stroke-width:6}
+.pdDoor{position:absolute;z-index:3;top:0;bottom:0;left:0;width:50%;pointer-events:none;background:radial-gradient(circle,#d5dae5 0 3px,#0000 4px) 0 0/34px 34px,linear-gradient(90deg,#20242f,#4b5366 80%,#ff8a2a 96%,#171b26);animation:pdDoor .8s .15s cubic-bezier(.8,0,.2,1) forwards}
+.pdDoor.r{left:50%;scale:-1 1}@keyframes pdDoor{15%{translate:0 3px}to{translate:-102% 0}}.pdDoor.r{animation-name:pdDoorR}@keyframes pdDoorR{15%{translate:0 -3px}to{translate:102% 0}}
+.pdScan{position:absolute;z-index:2;left:0;right:0;top:-8px;height:3px;background:#ff8a2a;box-shadow:0 0 16px 5px #ff8a2a99;pointer-events:none;animation:pdScan 1.2s .8s ease-in-out both}@keyframes pdScan{to{top:110%}}
+.cdcf{border-radius:0!important;clip-path:polygon(0 25%,70% 0,100% 70%,30% 100%);filter:contrast(1.3) drop-shadow(1px 2px 0 #0007)}
+@media(prefers-reduced-motion:reduce){.pdDoor,.pdScan{display:none}}

@@ -414,6 +414,13 @@ async function verifyBakongPayment(pay) {
     await sb(`bakong_payments?id=eq.${pay.id}&status=eq.pending`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'mismatch' }) }).catch(() => {});
     return false;
   }
+  // Never credit twice: if the admin already approved this top-up from its receipt, only close the payment.
+  const receipts = pay.kind === 'wallet' ? (await sb(`deposit_requests?receipt_url=like.*khqr-${pay.id}-*&select=id,status`)) || [] : [];
+  if (receipts.some(r => r.status === 'approved')) {
+    await sb(`bakong_payments?id=eq.${pay.id}&status=eq.pending`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'paid' }) });
+    return true;
+  }
+  if (receipts.length) await sb(`deposit_requests?receipt_url=like.*khqr-${pay.id}-*&status=eq.pending`, { method: 'DELETE' });
   const applied = await sb('rpc/bakong_apply_payment', { method: 'POST', body: JSON.stringify({ p_payment_id: pay.id, p_hash: f.hash }) });
   if (applied === true) {
     const what = pay.kind === 'debt' ? 'a debt payment' : 'a wallet top-up';
@@ -809,6 +816,12 @@ app.post('/api/receipt', jsonBody, async (req, res) => {
     const r = await fetch(`${SB.url}/storage/v1/object/sign/deposit-receipts/${path}`, { method: 'POST', headers: { apikey: SB.service, Authorization: `Bearer ${SB.service}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 30 * 86400 }) });
     const signed = (await r.json().catch(() => ({}))).signedURL; if (!r.ok || !signed) return res.status(400).json({ error: 'Receipt was not found. Upload it again.' });
     if (/^[0-9a-f-]{36}$/i.test(order_id || '')) await sb(`orders?id=eq.${order_id}&user_id=eq.${user.id}&payment_status=neq.paid`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ payment_receipt_url: path }) });
+    const payId = path.match(/khqr-([0-9a-f-]{36})-/i)?.[1];
+    const pay = payId ? (await sb(`bakong_payments?id=eq.${payId}&user_id=eq.${user.id}&kind=eq.wallet&status=eq.pending&select=amount,currency,khr_rate&limit=1`))?.[0] : null;
+    if (pay && !(await sb(`deposit_requests?user_id=eq.${user.id}&receipt_url=like.*khqr-${payId}-*&select=id&limit=1`))?.length) {
+      const usd = pay.currency === 'KHR' ? Math.round(Number(pay.amount) / Number(pay.khr_rate || 4100) * 100) / 100 : Number(pay.amount);
+      await sb('deposit_requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: user.id, amount: usd, receipt_url: path, status: 'pending' }) });
+    }
     await notifyAdmin('KHQR receipt to check', `${user.email || user.id} says they paid ${String(amount || '').slice(0, 20)}${order_id ? ` for order ${String(order_id).slice(0, 8)}` : ''}. Tap to view, then check your bank app.`, `${SB.url}/storage/v1${signed}`);
     res.json({ ok: true });
   } catch (e) { console.error('receipt', e); res.status(500).json({ error: 'Could not send the receipt. Try again.' }); }

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { warp } from './Forge';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { tr } from './lang';
@@ -304,7 +306,13 @@ function CdConfetti() {
   );
 }
 
-export default function PaymentScene({ kind, amountText, oldText, newText, image }: { kind: SceneKind; amountText: string; frac?: number; oldText?: string; newText?: string; image?: string }) {
+export default function PaymentScene(props: Parameters<typeof Scene>[0]) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (ref.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) warp(ref.current); }, []);
+  return <div className="pdForge" ref={ref}><Scene {...props} /><i className="pdDoor" /><i className="pdDoor r" /><i className="pdScan" /></div>;
+}
+
+function Scene({ kind, amountText, oldText, newText, image }: { kind: SceneKind; amountText: string; frac?: number; oldText?: string; newText?: string; image?: string }) {
   if (kind === 'cd') return <CdScene image={image} />;
   if (kind === 'order') return <OrderScene />;
   if (kind === 'wallet') return <WalletScene amountText={amountText} />;

@@ -28,7 +28,7 @@ export function Forge() {
   </svg>;
 }
 
-function warp(el: HTMLElement) {
+export function warp(el: HTMLElement) {
   const map = document.getElementById('ynWarpMap'); if (!map) return;
   const start = performance.now();
   el.classList.add('yn-warp');
