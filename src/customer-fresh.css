@@ -27,3 +27,9 @@ html:not([data-secret-theme="on"]):not(.yn-admin-page){
 /* No decorative motion. Payment, loading and the banner slider keep theirs. */
 html:not([data-secret-theme="on"]) body *:not(:is(.payModal,.ynBoot,.ynSplash,.loader,.globalLoader,.ynPtr) *,.bannerTrack),
 html:not([data-secret-theme="on"]) body *::before,html:not([data-secret-theme="on"]) body *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+/* Wallet balances: dark card, white tiles, dark text, so the amounts are always readable. */
+html:not([data-secret-theme="on"]) body .walletPage .walletHero.wlHero{background:#141517!important;border-radius:14px}
+html:not([data-secret-theme="on"]) body .walletPage .wlHero .wlTile{background:#fff!important;color:#141517!important;border:0;opacity:1}
+html:not([data-secret-theme="on"]) body .walletPage .wlTile :is(.wlAmt,.wlAmt *,.wlLabel){color:#141517!important;-webkit-text-fill-color:#141517!important;text-shadow:none;opacity:1}
+html:not([data-secret-theme="on"]) body .walletPage .wlTile::after{display:none}
+html:not([data-secret-theme="on"]) body .walletPage .wlHero :is(.wlAdd,.wlCoin){background:#141517!important;color:#fff!important;border:0}

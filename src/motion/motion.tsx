@@ -54,53 +54,5 @@ const TABS = '.bottom,.chips,.agTabs', ITEMS = '.cartItem,.statusRow,.product,.a
 const POPS = '.payModalCard,.modal,[role="dialog"],[role="menu"],[class*="Menu"],[class*="Sheet"],[class*="Popover"]';
 
 export function MotionLayer() {
-  const reduce = useReducedMotion(), path = useLocation().pathname, first = useRef(path);
-  useEffect(() => {
-    if (reduce) return;
-    let point = [innerWidth / 2, innerHeight / 2], frame = 0;
-    const seen = new WeakMap<Element, [number, number]>(), tabs = new WeakMap<Element, string>();
-    const click = (e: MouseEvent) => {
-      point = [e.clientX, e.clientY];
-      if (!(e.target as Element).closest('button,a,[role="button"]')) return;
-      const r = document.createElement('i'); r.className = 'mRipple'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
-      document.body.appendChild(r); setTimeout(() => r.remove(), 650);
-    };
-    const watched = new WeakSet<Element>();
-    const io = new IntersectionObserver(list => list.filter(e => e.isIntersecting).forEach((e, i) => {
-      io.unobserve(e.target);
-      e.target.animate([{ opacity: 0, translate: '0 46px', scale: .86, rotate: i % 2 ? '2.5deg' : '-2.5deg' }, { opacity: 1, translate: '0 0', scale: 1, rotate: '0deg' }], { duration: 650, delay: Math.min(i, 8) * 70, easing: SPRING, fill: 'backwards' });
-    }), { threshold: .08 });
-    const scan = () => {
-      frame = 0;
-      // 3. Elastic Tabs: the indicator stretches across old and new, then snaps to the new tab.
-      document.querySelectorAll<HTMLElement>(TABS).forEach(bar => {
-        const a = bar.querySelector<HTMLElement>(':scope > .active, :scope > .on'); if (!a) return;
-        const next = `${a.offsetLeft},${a.offsetWidth}`, old = tabs.get(bar); if (old === next) return; tabs.set(bar, next);
-        const [l, w] = old ? old.split(',').map(Number) : [a.offsetLeft, a.offsetWidth];
-        const put = (x: number, y: number) => { bar.style.setProperty('--ix', x + 'px'); bar.style.setProperty('--iw', y + 'px'); };
-        bar.classList.add('mTabs'); put(Math.min(l, a.offsetLeft), Math.max(l + w, a.offsetLeft + a.offsetWidth) - Math.min(l, a.offsetLeft));
-        setTimeout(() => { if (tabs.get(bar) === next) put(a.offsetLeft, a.offsetWidth); }, 140);
-      });
-      // 7. Spring Reflow: items that moved glide from where they were.
-      document.querySelectorAll<HTMLElement>(ITEMS + ',.panel,.stat,.agBento>a,.quickGrid>a').forEach(el => {
-        if (!watched.has(el)) { watched.add(el); io.observe(el); }
-        const p: [number, number] = [el.offsetLeft, el.offsetTop], o = seen.get(el); seen.set(el, p);
-        if (o && (o[0] !== p[0] || o[1] !== p[1])) el.animate([{ translate: `${o[0] - p[0]}px ${o[1] - p[1]}px` }, { translate: '0 0' }], { duration: 420, easing: SPRING });
-      });
-    };
-    const mo = new MutationObserver(list => {
-      // 5. Transform Origin: menus and dialogs grow out of the thing you tapped.
-      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement) {
-        const el = n.matches(POPS) ? n : n.querySelector<HTMLElement>(POPS); if (!el) continue;
-        const r = el.getBoundingClientRect(); el.style.transformOrigin = `${point[0] - r.left}px ${point[1] - r.top}px`;
-        el.animate([{ scale: .6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 360, easing: SPRING });
-      }
-      frame ||= requestAnimationFrame(scan);
-    });
-    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    document.addEventListener('click', click, true); scan();
-    return () => { io.disconnect(); mo.disconnect(); cancelAnimationFrame(frame); document.removeEventListener('click', click, true); };
-  }, [reduce]);
-  return <><StatusSlot />{!reduce && path !== first.current && <div key={path} className={path.startsWith('/admin') ? 'mCurtain dark' : 'mCurtain'} aria-hidden="true">
-    {[0, 1, 2, 3].map(i => <motion.i key={i} initial={{ scaleY: 1 }} animate={{ scaleY: 0 }} style={{ originY: i % 2 }} transition={{ duration: .55, delay: i * .06, ease: [.76, 0, .24, 1] }} />)}</div>}</>;
+  return <StatusSlot />;
 }
