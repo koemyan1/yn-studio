@@ -1,9 +1,10 @@
+import { HoldButton } from './motion/motion';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import './adminProducts.css';
 
-export function AdminProductGrid({ items, base, snack, money, toggle, remove }: { items: any[]; base: string; snack: boolean; money: (n: any) => any; toggle: (x: any) => void; remove: (x: any) => void }) {
+export function AdminProductGrid({ items, base, snack, money, toggle, remove }: { items: any[]; base: string; snack: boolean; money: (n: any) => any; toggle: (x: any) => void; remove: (x: any, held?: boolean) => void }) {
   const [q, setQ] = useState(''), [tab, setTab] = useState<'all' | 'live' | 'hidden'>('all');
   const live = items.filter(x => x.status === 'published').length;
   const shown = items.filter(x => (tab === 'all' || (x.status === 'published') === (tab === 'live')) && String(x.name || '').toLowerCase().includes(q.trim().toLowerCase()));
@@ -19,7 +20,7 @@ export function AdminProductGrid({ items, base, snack, money, toggle, remove }: 
       <div className="apgActions">
         <Link to={base + '/' + x.id + '/edit'}><Pencil />Edit</Link>
         <button type="button" onClick={() => toggle(x)} aria-label={x.status === 'published' ? 'Unpublish' : 'Publish'}>{x.status === 'published' ? <EyeOff /> : <Eye />}</button>
-        <button type="button" className="del" onClick={() => remove(x)} aria-label="Delete"><Trash2 /></button></div>
+        <HoldButton label={x.name} onConfirm={() => remove(x, true)} /></div>
     </article>)}</div>
     {!shown.length && <p className="muted">{items.length ? 'No products match.' : snack ? 'No snacks yet.' : 'No products yet.'}</p>}
   </div>;

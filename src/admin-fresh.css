@@ -1,0 +1,15 @@
+/* Admin colours and shapes, matching the shop: ink, cobalt, lime. Loaded last. */
+html body .admin.admin{--a-bg:#eef0ff;--a-card:#fff;--a-card2:#f6f7ff;--a-text:#14123a;--a-mute:#55547a;--a-line:#14123a;--a-line2:#14123a40;--a-accent:#3d2bff;--a-accent2:#3d2bff;--a-soft:#3d2bff1a;--a-tint:#e2e5ff;--a-tint-ink:#2a1bc4;--a-btn:#3d2bff;--a-on:#fff;--a-shadow:4px 4px 0 #14123a;
+  --paper:var(--a-card);--ink:var(--a-text);--muted:var(--a-mute);--line:var(--a-line2);--soft:var(--a-tint);--purple:var(--a-accent);--purple2:var(--a-accent);--blue:var(--a-accent);--svc:var(--a-accent);--admin-card2:var(--a-card2);--text:var(--a-text);
+  color:var(--a-text);background:var(--a-bg) radial-gradient(#c3c8f5 1px,transparent 1.5px) 0 0/18px 18px fixed}
+html body .admin.admin.admin-dark{--a-bg:#0d0b26;--a-card:#19163f;--a-card2:#231f52;--a-text:#f2f2ff;--a-mute:#b4b3dc;--a-line:#5a54b8;--a-line2:#ffffff2e;--a-accent:#c8ff3d;--a-accent2:#c8ff3d;--a-soft:#c8ff3d22;--a-tint:#2d2868;--a-tint-ink:#d9ff7a;--a-btn:#c8ff3d;--a-on:#14123a;--a-shadow:4px 4px 0 #000a;
+  background:var(--a-bg) radial-gradient(#2a2663 1px,transparent 1.5px) 0 0/18px 18px fixed}
+html body .admin.admin :is(.panel,.stat,.adminOrderCard,.customerAdminCard,.adminCouponCard,.bannerAdminCard,.catCard,.table>.tr,.adminNotification,.agBento>a,.agHero,.adminChatPanel,.debtAdminStats>div){background:var(--a-card);color:var(--a-text);border:2px solid var(--a-line);border-radius:18px;box-shadow:var(--a-shadow);backdrop-filter:none}
+html body .admin.admin :is(aside,.adminTop,.agTabs){background:#14123a;color:#fff;border:2px solid var(--a-line);backdrop-filter:none}
+html body .admin.admin :is(aside,.adminTop,.agTabs) :is(h1,b,small,span,.eyebrow,a,button){color:#fff}
+html body .admin.admin :is(.adminNav a.active,.agTabs a.on,.agTabs a.on *,.adminNav a.active *){background-color:#c8ff3d;color:#14123a}
+html body .admin.admin :is(.adminTop,aside) :is(button,.button){background:#ffffff14;border:1px solid #ffffff40}
+html body .admin.admin .adminTopActions{display:flex;gap:8px}
+html body .admin.admin .adminContent :is(button:not(.secondary,.icon,.catDelete,.catSwitch,.catChip,.textBtn,.debtAdminRow,.packageOrderRow,.adminChatThread,.adminNotification,.imageDeleteButton,.imageCutButton),.button:not(.secondary)){background:var(--a-btn);color:var(--a-on);border-radius:999px;font-weight:700;min-height:42px}
+html body .admin.admin :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea){background:var(--a-card2);color:var(--a-text);border:2px solid var(--a-line2);border-radius:12px}
+html body .admin.admin :is(a,button,input,select,textarea):focus-visible{outline:3px solid #ff8a00;outline-offset:2px}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ProgressFill } from './motion/motion';
 import { supabase } from './supabase';
 
 /** Shown when the bank check is delayed: the customer sends the bank receipt for the admin to check. */
@@ -18,7 +19,7 @@ export function ReceiptFallback({ amount, orderId, paymentId, send }: { amount: 
   }
   if (state === 'sent') return <p className="notice">Receipt sent. We will check it and confirm your payment. Please don’t pay again.</p>;
   return <label className="secondary wide" style={{ display: 'block', textAlign: 'center', cursor: 'pointer' }}>
-    {state === 'busy' ? 'Uploading…' : 'Already paid? Upload receipt'}
+    <ProgressFill>{state === 'busy' ? 'Sending…' : 'Already paid? Upload receipt'}</ProgressFill>
     <input type="file" accept="image/*" hidden disabled={state === 'busy'} onChange={e => upload(e.target.files?.[0])} />
     {error && <small style={{ display: 'block' }}>{error}</small>}
   </label>;

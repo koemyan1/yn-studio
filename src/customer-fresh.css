@@ -1,0 +1,46 @@
+/* Customer panel "sticker market": loaded last. Admin screens and secret themes are untouched. */
+html:not([data-secret-theme="on"]):not(.yn-admin-page){
+  --paper:#eef0ff;--sheet:#fff;--ink:#14123a;--muted:#55547a;--line:#14123a;--soft:#e2e5ff;
+  --purple:#3d2bff;--purple2:#3d2bff;--blue-deep:#2a1bc4;--blue-tint:#e2e5ff;--sale:#d92b4b;
+  --yn-grad:#3d2bff;--yn-edge:#14123a;--r-s:10px;--r-m:16px;--r-l:22px;--lime:#c8ff3d;--drop:4px 4px 0 #14123a;
+
+  & body :is(.shop,.detail,.auth,.miniCheckout,.payModal){--line:#14123a;--ink:#14123a;--muted:#55547a;--soft:#e2e5ff;--purple:#3d2bff;--purple2:#3d2bff}
+  & body:not(:has(.admin)){background:var(--paper) radial-gradient(#c3c8f5 1px,transparent 1.5px) 0 0/18px 18px}
+  & body :is(.shop,.detail){background:transparent}
+
+  /* headers */
+  & body :is(.top,.brandrow){background:#3d2bff;color:#fff;border:2px solid var(--ink);border-radius:var(--r-l);box-shadow:var(--drop);padding:10px 12px;margin-bottom:18px}
+  & body :is(.top,.brandrow) :is(b,h1,.eyebrow){color:#fff}
+  & body .brandrow h1{font-size:clamp(1.7rem,8vw,2.6rem);letter-spacing:-.02em}
+  & body :is(.top,.homeActions) :is(.icon,.avatar,.langBtn){background:#fff;color:var(--ink);border:2px solid var(--ink)}
+
+  /* cards */
+  & body :is(.product,.panel,.detailCard,.cartItem,.ordCard,.profilePanel,.couponCard,.rewardStandalone,.notificationCard,.transaction,.supportThread,.osCard,.debtTx,.wlTile,.login,.chatPanel){background:#fff;border:2px solid var(--ink);border-radius:var(--r-m);box-shadow:var(--drop)}
+  & body :is(.cartList,.notifGroup,.rewardGrid,.supportThreads,.debtTimeline){display:grid;gap:12px}
+  & body :is(.ordCard,.panel,.transaction,.profilePanel){margin-bottom:14px}
+  & body .cartItem.selected{background:var(--soft)}
+  & body .product{overflow:hidden;transition:transform .15s,box-shadow .15s}
+  @media (hover:hover){& body .product:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}}
+  & body .product .pcopy span{display:inline-block;background:var(--lime);color:var(--ink);padding:1px 8px;border-radius:6px;font-weight:800}
+  & body .saleTag{background:var(--sale);color:#fff;border:2px solid var(--ink);transform:rotate(-6deg);font-style:normal;font-weight:800}
+  & body :is(.bannerSlider,.galleryViewport,.hero,.walletHero,.debtHero,.profileHeroNew){border:2px solid var(--ink);border-radius:var(--r-l);box-shadow:var(--drop);overflow:hidden}
+
+  /* controls */
+  & body :is(.shop,.detail,.auth,.miniCheckout,.payModal,.msgBox) :is(button:not(.icon,.heart,.textBtn,.secondary,.galleryArrow,.cartRemove,.imageDeleteButton,.payOption,.notificationCard,.supportThread,.googleBtn,.catSwitch,.searchClear),.button:not(.secondary)){border:2px solid var(--ink);border-radius:999px;min-height:44px;font-weight:700}
+  & body :is(.categoryRail button,.chips button,.rewardTabs button,.notifTabs button,.debtMethodTabs button,.wlChip){background:#fff;color:var(--ink)}
+  & body :is(.categoryRail button.on,.chips button.on,.rewardTabs button.on,.notifTabs button.on,.debtMethodTabs button.active,.wlChip.on){background:var(--lime);color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+  & body :is(.stickyActions,.miniCheckout,.ordActions) button:not(.secondary):active{transform:translate(2px,2px)}
+  & body :is(.search,input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select){border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+  & body .search input{border:0}
+  & body :is(a,button,input,textarea,select):focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
+  & body .sectionHead h2{font-size:1.35rem;letter-spacing:-.01em}
+  & body .empty{border:2px dashed var(--ink);border-radius:var(--r-l);background:#fff;padding:28px 16px}
+
+  /* bottom dock */
+  & body nav.bottom{background:var(--ink);border:2px solid var(--ink);border-radius:24px;box-shadow:0 8px 24px #14123a55}
+  & body nav.bottom::before{content:none}
+  & body nav.bottom a{color:#c9caf0;border-radius:16px;min-height:48px}
+  & body nav.bottom a.active{background:var(--lime);color:var(--ink)}
+  & body .miniCheckout{background:#fff;border:2px solid var(--ink);box-shadow:var(--drop)}
+}
+@media (prefers-reduced-motion:reduce){html:not(.yn-admin-page) .product{transition:none}}
