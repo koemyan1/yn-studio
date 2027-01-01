@@ -1,46 +1,29 @@
-/* Customer panel "sticker market": loaded last. Admin screens and secret themes are untouched. */
+/* Customer panel: quiet and premium. Graphite, porcelain, hairlines, one champagne accent. Secret themes untouched. */
 html:not([data-secret-theme="on"]):not(.yn-admin-page){
-  --paper:#eef0ff;--sheet:#fff;--ink:#14123a;--muted:#55547a;--line:#14123a;--soft:#e2e5ff;
-  --purple:#3d2bff;--purple2:#3d2bff;--blue-deep:#2a1bc4;--blue-tint:#e2e5ff;--sale:#d92b4b;
-  --yn-grad:#3d2bff;--yn-edge:#14123a;--r-s:10px;--r-m:16px;--r-l:22px;--lime:#c8ff3d;--drop:4px 4px 0 #14123a;
+  --paper:#f7f7f5;--sheet:#fff;--ink:#141517;--muted:#6c6e73;--line:#e6e6e2;--soft:#f0f0ed;--gold:#8a7142;
+  --purple:#141517;--purple2:#141517;--blue-deep:#000;--blue-tint:#f0f0ed;--sale:#a33a32;--yn-grad:#141517;--yn-grad-soft:#f0f0ed;--yn-edge:#e6e6e2;--r-s:6px;--r-m:10px;--r-l:12px;
 
-  & body :is(.shop,.detail,.auth,.miniCheckout,.payModal){--line:#14123a;--ink:#14123a;--muted:#55547a;--soft:#e2e5ff;--purple:#3d2bff;--purple2:#3d2bff}
-  & body:not(:has(.admin)){background:var(--paper) radial-gradient(#c3c8f5 1px,transparent 1.5px) 0 0/18px 18px}
-  & body :is(.shop,.detail){background:transparent}
-
-  /* headers */
-  & body :is(.top,.brandrow){background:#3d2bff;color:#fff;border:2px solid var(--ink);border-radius:var(--r-l);box-shadow:var(--drop);padding:10px 12px;margin-bottom:18px}
-  & body :is(.top,.brandrow) :is(b,h1,.eyebrow){color:#fff}
-  & body .brandrow h1{font-size:clamp(1.7rem,8vw,2.6rem);letter-spacing:-.02em}
-  & body :is(.top,.homeActions) :is(.icon,.avatar,.langBtn){background:#fff;color:var(--ink);border:2px solid var(--ink)}
-
-  /* cards */
-  & body :is(.product,.panel,.detailCard,.cartItem,.ordCard,.profilePanel,.couponCard,.rewardStandalone,.notificationCard,.transaction,.supportThread,.osCard,.debtTx,.wlTile,.login,.chatPanel){background:#fff;border:2px solid var(--ink);border-radius:var(--r-m);box-shadow:var(--drop)}
-  & body :is(.cartList,.notifGroup,.rewardGrid,.supportThreads,.debtTimeline){display:grid;gap:12px}
-  & body :is(.ordCard,.panel,.transaction,.profilePanel){margin-bottom:14px}
-  & body .cartItem.selected{background:var(--soft)}
-  & body .product{overflow:hidden;transition:transform .15s,box-shadow .15s}
-  @media (hover:hover){& body .product:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}}
-  & body .product .pcopy span{display:inline-block;background:var(--lime);color:var(--ink);padding:1px 8px;border-radius:6px;font-weight:800}
-  & body .saleTag{background:var(--sale);color:#fff;border:2px solid var(--ink);transform:rotate(-6deg);font-style:normal;font-weight:800}
-  & body :is(.bannerSlider,.galleryViewport,.hero,.walletHero,.debtHero,.profileHeroNew){border:2px solid var(--ink);border-radius:var(--r-l);box-shadow:var(--drop);overflow:hidden}
-
-  /* controls */
-  & body :is(.shop,.detail,.auth,.miniCheckout,.payModal,.msgBox) :is(button:not(.icon,.heart,.textBtn,.secondary,.galleryArrow,.cartRemove,.imageDeleteButton,.payOption,.notificationCard,.supportThread,.googleBtn,.catSwitch,.searchClear),.button:not(.secondary)){border:2px solid var(--ink);border-radius:999px;min-height:44px;font-weight:700}
-  & body :is(.categoryRail button,.chips button,.rewardTabs button,.notifTabs button,.debtMethodTabs button,.wlChip){background:#fff;color:var(--ink)}
-  & body :is(.categoryRail button.on,.chips button.on,.rewardTabs button.on,.notifTabs button.on,.debtMethodTabs button.active,.wlChip.on){background:var(--lime);color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
-  & body :is(.stickyActions,.miniCheckout,.ordActions) button:not(.secondary):active{transform:translate(2px,2px)}
-  & body :is(.search,input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select){border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
-  & body .search input{border:0}
-  & body :is(a,button,input,textarea,select):focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
-  & body .sectionHead h2{font-size:1.35rem;letter-spacing:-.01em}
-  & body .empty{border:2px dashed var(--ink);border-radius:var(--r-l);background:#fff;padding:28px 16px}
-
-  /* bottom dock */
-  & body nav.bottom{background:var(--ink);border:2px solid var(--ink);border-radius:24px;box-shadow:0 8px 24px #14123a55}
+  & body :is(.shop,.detail,.auth,.bottom,.miniCheckout,.payModal){--line:#e6e6e2;--ink:#141517;--muted:#6c6e73;--soft:#f0f0ed;--purple:#141517;--purple2:#141517}
+  & body:not(:has(.admin)){background:var(--paper)}
+  & body :is(.top,.brandrow){border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:20px}
+  & body :is(.shop,.detail) :is(h1,h2){font-weight:600;letter-spacing:-.025em}
+  & body .eyebrow{color:var(--gold);letter-spacing:.04em}
+  & body :is(.product,.panel,.detailCard,.cartItem,.ordCard,.profilePanel,.couponCard,.rewardStandalone,.notificationCard,.transaction,.supportThread,.osCard,.debtTx,.wlTile,.login,.chatPanel){background:#fff;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none}
+  & body :is(.panel,.ordCard,.transaction,.profilePanel){margin-bottom:12px}
+  & body .cartItem.selected{border-color:var(--ink)}
+  & body .product{overflow:hidden}
+  & body .product .pcopy strong{font-weight:500}
+  & body .saleTag{background:#fff;color:var(--sale);border:1px solid var(--line);border-radius:4px;font-style:normal;font-weight:600}
+  & body :is(.categoryRail button,.chips button,.rewardTabs button,.notifTabs button,.debtMethodTabs button,.wlChip){background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px}
+  & body :is(.categoryRail button.on,.chips button.on,.rewardTabs button.on,.notifTabs button.on,.debtMethodTabs button.active,.wlChip.on){background:var(--ink);color:#fff;border-color:var(--ink)}
+  & body :is(.wide,.stickyActions button,.miniCheckout button,.login button:not(.textBtn,.googleBtn),.empty .button){border-radius:8px;min-height:48px;font-weight:600}
+  & body :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select){border:1px solid var(--line);border-radius:8px;background:#fff}
+  & body :is(a,button,input,textarea,select):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  & body nav.bottom{background:#fff;border:1px solid var(--line);box-shadow:0 4px 18px #0000000f;border-radius:14px}
   & body nav.bottom::before{content:none}
-  & body nav.bottom a{color:#c9caf0;border-radius:16px;min-height:48px}
-  & body nav.bottom a.active{background:var(--lime);color:var(--ink)}
-  & body .miniCheckout{background:#fff;border:2px solid var(--ink);box-shadow:var(--drop)}
+  & body nav.bottom a{color:var(--muted);min-height:48px}
+  & body nav.bottom a.active{color:var(--ink);background:var(--soft);border-radius:10px}
 }
-@media (prefers-reduced-motion:reduce){html:not(.yn-admin-page) .product{transition:none}}
+/* No decorative motion. Payment, loading and the banner slider keep theirs. */
+html:not([data-secret-theme="on"]) body *:not(:is(.payModal,.ynBoot,.ynSplash,.loader,.globalLoader,.ynPtr) *,.bannerTrack),
+html:not([data-secret-theme="on"]) body *::before,html:not([data-secret-theme="on"]) body *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
